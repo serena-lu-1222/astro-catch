@@ -1,0 +1,2593 @@
+```html
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>太空抓抓樂</title>
+    <style>
+        /* ==========================================
+           100% 離線內建樣式表 (完全取代外部 Tailwind CDN)
+           ========================================== */
+        *, *::before, *::after {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-touch-callout: none;
+            -webkit-tap-highlight-color: transparent;
+            margin: 0;
+            padding: 0;
+        }
+        *:focus, *:focus-visible {
+            outline: none;
+        }
+        body, html {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #070913;
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang TC", "Microsoft JhengHei", sans-serif;
+            touch-action: none;
+            color: #ffffff;
+        }
+        button {
+            font-family: inherit;
+            color: inherit;
+            background: none;
+            border: none;
+            outline: none;
+        }
+        #gameCanvas {
+            position: fixed;
+            inset: 0;
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+        #previewCanvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+        .hidden {
+            display: none !important;
+        }
+        .glass-panel {
+            background: rgba(16, 20, 42, 0.78);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1.5px solid rgba(255, 255, 255, 0.14);
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
+        }
+        .btn-bounce {
+            transition: transform 0.15s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.15s ease, background-color 0.15s ease;
+        }
+        .btn-bounce:active {
+            transform: scale(0.94);
+        }
+
+        /* 主容器 */
+        .app-root {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* 頂部 HUD 狀態列 */
+        .hud-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            padding: 0.5rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: stretch;
+            gap: 0.375rem;
+            pointer-events: none;
+            z-index: 10;
+        }
+        .hud-left-group {
+            display: flex;
+            align-items: stretch;
+            gap: 0.375rem;
+        }
+        .hud-stat-box {
+            border-radius: 1rem;
+            padding: 0.375rem 0.625rem;
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
+            justify-content: center;
+            gap: 0.125rem;
+            border-color: rgba(192, 132, 252, 0.3);
+            flex-shrink: 0;
+        }
+        .hud-stat-label {
+            color: #d8b4fe;
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: 0.05em;
+            white-space: nowrap;
+        }
+        .hud-stat-val-row {
+            display: flex;
+            align-items: baseline;
+            gap: 0.25rem;
+            white-space: nowrap;
+        }
+        .hud-stat-num {
+            color: #ffffff;
+            font-size: 1.125rem;
+            line-height: 1.25;
+            font-weight: 900;
+        }
+        .hud-stat-total {
+            color: #94a3b8;
+            font-size: 11px;
+            font-weight: 700;
+        }
+        .hud-capsule-wrap {
+            pointer-events: auto;
+            flex-shrink: 0;
+            display: flex;
+        }
+        .hud-capsule-btn {
+            border-radius: 1rem;
+            padding: 0.375rem 0.75rem;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 0.125rem;
+            border-color: rgba(52, 211, 153, 0.3);
+            cursor: pointer;
+            height: 100%;
+        }
+        .hud-capsule-label {
+            color: #6ee7b7;
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: 0.05em;
+            white-space: nowrap;
+        }
+        .hud-capsule-val-row {
+            display: flex;
+            align-items: center;
+            gap: 0.25rem;
+            white-space: nowrap;
+        }
+        .hud-capsule-icon {
+            font-size: 1rem;
+            line-height: 1;
+        }
+        .hud-right-group {
+            display: flex;
+            align-items: center;
+            gap: 0.375rem;
+            pointer-events: auto;
+            flex-shrink: 0;
+        }
+        .hud-roster-btn {
+            padding: 0.5rem 0.625rem;
+            border-radius: 1rem;
+            color: #ffffff;
+            font-size: 11px;
+            font-weight: 700;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 0.25rem;
+            white-space: nowrap;
+        }
+        .hud-sound-btn {
+            width: 2.25rem;
+            height: 2.25rem;
+            border-radius: 1rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #ffffff;
+            font-size: 1rem;
+            cursor: pointer;
+            flex-shrink: 0;
+        }
+
+        /* 底部已捕捉小頭像列 */
+        .captured-bar {
+            position: absolute;
+            bottom: max(0.65rem, env(safe-area-inset-bottom));
+            left: 50%;
+            transform: translateX(-50%);
+            border-radius: 1.25rem;
+            padding: 0.375rem 0.625rem;
+            display: grid;
+            grid-template-columns: repeat(18, minmax(0, 1fr));
+            justify-items: center;
+            align-items: center;
+            gap: 0.25rem 0.22rem;
+            pointer-events: none;
+            z-index: 10;
+            width: max-content;
+            max-width: 94vw;
+        }
+        .captured-dot {
+            width: 0.45rem;
+            height: 0.45rem;
+            border-radius: 9999px;
+            border: 1px solid rgba(255, 255, 255, 0.5);
+            transition: all 0.3s ease;
+            flex-shrink: 0;
+        }
+        .captured-dot.caught {
+            opacity: 1;
+            transform: scale(1.1);
+        }
+        .captured-dot.uncaught {
+            opacity: 0.25;
+        }
+
+        /* 彈窗與覆蓋層 */
+        .modal-backdrop {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 0.75rem;
+            z-index: 40;
+            background: rgba(2, 6, 23, 0.8);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+        }
+        .modal-card {
+            max-width: 56rem;
+            width: 100%;
+            border-radius: 1.5rem;
+            padding: 1rem;
+            display: flex;
+            flex-direction: column;
+            max-height: 88vh;
+        }
+        .modal-card.capsule-border {
+            border-color: rgba(52, 211, 153, 0.3);
+        }
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 0.875rem;
+        }
+        .modal-title {
+            font-size: 1.125rem;
+            font-weight: 900;
+            color: #ffffff;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        .modal-close-btn {
+            width: 2.25rem;
+            height: 2.25rem;
+            border-radius: 9999px;
+            background: rgba(255, 255, 255, 0.1);
+            color: #ffffff;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: background-color 0.15s ease;
+        }
+        .modal-close-btn:hover {
+            background: rgba(255, 255, 255, 0.2);
+        }
+        .capsule-empty-hint {
+            padding: 3.5rem 0;
+            text-align: center;
+            color: #94a3b8;
+            font-size: 0.875rem;
+            white-space: nowrap;
+        }
+        .cards-grid {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 0.625rem;
+            overflow-y: auto;
+            padding-right: 0.25rem;
+        }
+        .astro-card {
+            border-radius: 1rem;
+            padding: 0.5rem;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            text-align: center;
+        }
+        .astro-card.caught-border {
+            border-color: rgba(52, 211, 153, 0.4);
+        }
+        .astro-card.capsule-item-border {
+            border-color: rgba(52, 211, 153, 0.35);
+        }
+        .astro-card-top {
+            width: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-size: 10px;
+            margin-bottom: 0.25rem;
+            padding: 0 0.125rem;
+        }
+        .astro-card-id {
+            font-weight: 900;
+            color: #94a3b8;
+        }
+        .gender-g {
+            color: #f9a8d4;
+            font-size: 0.75rem;
+            font-weight: 700;
+        }
+        .gender-b {
+            color: #7dd3fc;
+            font-size: 0.75rem;
+            font-weight: 700;
+        }
+        .astro-card-canvas-box {
+            width: 100%;
+            height: 6rem;
+            border-radius: 0.75rem;
+            background: rgba(2, 6, 23, 0.65);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            margin-bottom: 0.375rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+        }
+        .astro-card-canvas {
+            width: 6rem;
+            height: 6rem;
+        }
+        .astro-card-name-row {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.25rem;
+        }
+        .astro-card-name-row.with-mb {
+            margin-bottom: 0.25rem;
+        }
+        .collar-dot {
+            width: 0.625rem;
+            height: 0.625rem;
+            border-radius: 9999px;
+            border: 1px solid rgba(255, 255, 255, 0.7);
+            display: inline-block;
+            flex-shrink: 0;
+        }
+        .astro-card-name {
+            color: #ffffff;
+            font-weight: 700;
+            font-size: 0.75rem;
+        }
+        .badge-caught {
+            padding: 0.125rem 0.5rem;
+            border-radius: 9999px;
+            background: rgba(16, 185, 129, 0.2);
+            color: #6ee7b7;
+            font-size: 10px;
+            font-weight: 700;
+        }
+        .badge-released {
+            padding: 0.125rem 0.5rem;
+            border-radius: 9999px;
+            background: rgba(245, 158, 11, 0.2);
+            color: #fcd34d;
+            font-size: 10px;
+        }
+        .badge-active {
+            padding: 0.125rem 0.5rem;
+            border-radius: 9999px;
+            background: rgba(14, 165, 233, 0.2);
+            color: #7dd3fc;
+            font-size: 10px;
+        }
+        .badge-pending {
+            padding: 0.125rem 0.5rem;
+            border-radius: 9999px;
+            background: rgba(255, 255, 255, 0.05);
+            color: #94a3b8;
+            font-size: 10px;
+        }
+        .release-astro-btn {
+            padding: 0.125rem 0.625rem;
+            border-radius: 9999px;
+            background: rgba(168, 85, 247, 0.25);
+            border: 1px solid rgba(192, 132, 252, 0.4);
+            color: #e9d5ff;
+            font-size: 10px;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        .release-astro-btn:hover {
+            background: rgba(168, 85, 247, 0.45);
+        }
+
+        /* 開始畫面與結算畫面 */
+        .overlay-screen {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 1rem;
+            z-index: 30;
+            background: rgba(2, 6, 23, 0.75);
+            backdrop-filter: blur(4px);
+            -webkit-backdrop-filter: blur(4px);
+        }
+        .overlay-screen.victory-bg {
+            padding: 1.25rem;
+            background: rgba(2, 6, 23, 0.8);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+        }
+        .start-card {
+            max-width: 28rem;
+            width: 100%;
+            border-radius: 1.5rem;
+            padding: 1.25rem;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            text-align: center;
+            border-color: rgba(192, 132, 252, 0.3);
+        }
+        .alien-summon-btn {
+            width: 2.75rem;
+            height: 2.75rem;
+            border-radius: 9999px;
+            background: rgba(168, 85, 247, 0.2);
+            border: 1px solid rgba(192, 132, 252, 0.4);
+            color: #e9d5ff;
+            font-size: 1.5rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 0.625rem;
+            box-shadow: 0 4px 12px rgba(168, 85, 247, 0.2);
+            cursor: pointer;
+        }
+        .alien-summon-btn:hover {
+            background: rgba(168, 85, 247, 0.35);
+        }
+        .game-title {
+            font-size: 1.875rem;
+            line-height: 2.25rem;
+            font-weight: 900;
+            color: #ffffff;
+            margin-bottom: 0.375rem;
+            letter-spacing: 0.025em;
+        }
+        .game-subtitle {
+            color: #cbd5e1;
+            font-size: 0.75rem;
+            margin-bottom: 0.875rem;
+            line-height: 1.625;
+            white-space: nowrap;
+        }
+        .preview-box {
+            width: 100%;
+            height: 12rem;
+            border-radius: 1rem;
+            background: rgba(15, 23, 42, 0.9);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            margin-bottom: 1rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            position: relative;
+        }
+        .controls-box {
+            width: 100%;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 1rem;
+            padding: 0.75rem;
+            margin-bottom: 1rem;
+            text-align: left;
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+            font-size: 0.75rem;
+            color: #e2e8f0;
+        }
+        .control-item {
+            display: flex;
+            align-items: flex-start;
+            gap: 0.5rem;
+        }
+        .bullet-purple {
+            color: #c084fc;
+            font-weight: 700;
+        }
+        .bullet-indigo {
+            color: #818cf8;
+            font-weight: 700;
+        }
+        .primary-btn {
+            width: 100%;
+            padding: 0.875rem 0;
+            border-radius: 1rem;
+            background: linear-gradient(to right, #9333ea, #7c3aed, #4f46e5);
+            color: #ffffff;
+            font-weight: 900;
+            font-size: 1.125rem;
+            box-shadow: 0 10px 20px rgba(168, 85, 247, 0.3);
+            cursor: pointer;
+        }
+        .secondary-btn {
+            width: 100%;
+            margin-top: 0.625rem;
+            padding: 0.625rem 0;
+            border-radius: 1rem;
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: #ffffff;
+            font-weight: 700;
+            font-size: 0.875rem;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.375rem;
+        }
+        .secondary-btn:hover {
+            background: rgba(255, 255, 255, 0.15);
+        }
+        .victory-card {
+            max-width: 24rem;
+            width: 100%;
+            border-radius: 1.5rem;
+            padding: 1.5rem;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            text-align: center;
+            border-color: rgba(192, 132, 252, 0.3);
+        }
+        .victory-title {
+            font-size: 1.5rem;
+            font-weight: 900;
+            color: #ffffff;
+            margin-bottom: 0.5rem;
+        }
+        .victory-desc {
+            color: #cbd5e1;
+            font-size: 0.75rem;
+            margin-bottom: 1.5rem;
+        }
+        .victory-actions {
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            gap: 0.625rem;
+        }
+        .victory-actions .secondary-btn {
+            margin-top: 0;
+        }
+
+        /* 響應式斷點 (sm: >= 640px, md: >= 768px) */
+        @media (min-width: 640px) {
+            .hud-layer {
+                padding: 1rem;
+                gap: 0.75rem;
+            }
+            .hud-left-group {
+                gap: 0.75rem;
+            }
+            .hud-stat-box {
+                padding: 0.5rem 1rem;
+            }
+            .hud-stat-label {
+                font-size: 0.75rem;
+            }
+            .hud-stat-num {
+                font-size: 1.5rem;
+            }
+            .hud-stat-total {
+                font-size: 0.75rem;
+            }
+            .hud-capsule-btn {
+                padding: 0.5rem 1rem;
+            }
+            .hud-capsule-label {
+                font-size: 0.75rem;
+            }
+            .hud-capsule-icon {
+                font-size: 1.25rem;
+            }
+            .hud-right-group {
+                gap: 0.5rem;
+            }
+            .hud-roster-btn {
+                padding: 0.625rem 0.875rem;
+                font-size: 0.75rem;
+            }
+            .hud-sound-btn {
+                width: 2.5rem;
+                height: 2.5rem;
+                font-size: 1.125rem;
+            }
+            .captured-bar {
+                display: flex;
+                border-radius: 9999px;
+                padding: 0.375rem 0.75rem;
+                gap: 0.5rem;
+            }
+            .captured-dot {
+                width: 0.625rem;
+                height: 0.625rem;
+            }
+            .modal-backdrop {
+                padding: 1.25rem;
+            }
+            .modal-card {
+                padding: 1.5rem;
+            }
+            .modal-title {
+                font-size: 1.25rem;
+            }
+            .cards-grid {
+                grid-template-columns: repeat(4, minmax(0, 1fr));
+                gap: 0.75rem;
+            }
+            .astro-card {
+                padding: 0.625rem;
+            }
+            .overlay-screen {
+                padding: 1.5rem;
+            }
+            .start-card {
+                padding: 1.75rem;
+            }
+            .game-title {
+                font-size: 2.25rem;
+                line-height: 2.5rem;
+            }
+            .game-subtitle {
+                font-size: 0.875rem;
+            }
+            .preview-box {
+                height: 13rem;
+            }
+            .controls-box {
+                padding: 0.875rem;
+                font-size: 0.875rem;
+            }
+            .primary-btn {
+                padding: 1rem 0;
+                font-size: 1.25rem;
+            }
+            .victory-card {
+                padding: 2rem;
+            }
+            .victory-title {
+                font-size: 1.875rem;
+            }
+            .victory-desc {
+                font-size: 0.875rem;
+            }
+        }
+        @media (min-width: 768px) {
+            .cards-grid {
+                grid-template-columns: repeat(6, minmax(0, 1fr));
+            }
+        }
+
+        /* 自訂捲軸給圖鑑與收藏艙使用 */
+        .custom-scroll::-webkit-scrollbar {
+            width: 6px;
+        }
+        .custom-scroll::-webkit-scrollbar-track {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 999px;
+        }
+        .custom-scroll::-webkit-scrollbar-thumb {
+            background: rgba(168, 85, 247, 0.45);
+            border-radius: 999px;
+        }
+    </style>
+</head>
+<body class="app-root">
+
+    <!-- 遊戲主畫布 -->
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- 頂部 HUD 狀態列 -->
+    <div id="hudLayer" class="hidden hud-layer">
+        <!-- 左側群組：已捕捉太空人 + 收藏艙格子 (靠左對齊) -->
+        <div class="hud-left-group">
+            <!-- 已捕捉太空人 -->
+            <div class="glass-panel hud-stat-box">
+                <span class="hud-stat-label">已捕捉太空人</span>
+                <div class="hud-stat-val-row">
+                    <span id="caughtDisplay" class="hud-stat-num">0</span>
+                    <span id="totalTargetDisplay" class="hud-stat-total">/ 36</span>
+                </div>
+            </div>
+
+            <!-- 收藏艙按鈕 (靠左並對準已捕捉太空人格子) -->
+            <div class="hud-capsule-wrap">
+                <button id="capsuleToggleBtn" class="glass-panel hud-capsule-btn btn-bounce">
+                    <span class="hud-capsule-label">收藏艙</span>
+                    <div class="hud-capsule-val-row">
+                        <span class="hud-capsule-icon">👨‍🚀</span>
+                        <span id="capsuleCountBadge" class="hud-stat-num">0</span>
+                    </div>
+                </button>
+            </div>
+        </div>
+
+        <!-- 右側：功能按鈕 -->
+        <div class="hud-right-group">
+            <button id="rosterToggleBtn" class="glass-panel hud-roster-btn btn-bounce" title="查看太空人圖鑑">
+                <span>📖</span>
+                <span>太空人圖鑑</span>
+            </button>
+            <button id="soundToggleBtn" class="glass-panel hud-sound-btn btn-bounce" title="切換音效">
+                🔊
+            </button>
+        </div>
+    </div>
+
+    <!-- 底部已捕捉小頭像列 -->
+    <div id="capturedBar" class="hidden glass-panel captured-bar">
+        <!-- 動態生成 36 個圓點指示器 -->
+    </div>
+
+    <!-- 太空人圖鑑彈窗 -->
+    <div id="rosterModal" class="hidden modal-backdrop">
+        <div class="glass-panel modal-card">
+            <div class="modal-header">
+                <div>
+                    <h3 class="modal-title">
+                        <span>太空人圖鑑</span>
+                    </h3>
+                </div>
+                <button id="closeRosterBtn" class="modal-close-btn">✕</button>
+            </div>
+            <div id="rosterGrid" class="cards-grid custom-scroll">
+                <!-- 動態生成全部 36 位太空人圖鑑卡片 -->
+            </div>
+        </div>
+    </div>
+
+    <!-- 收藏艙彈窗 -->
+    <div id="capsuleModal" class="hidden modal-backdrop">
+        <div class="glass-panel modal-card capsule-border">
+            <div class="modal-header">
+                <div>
+                    <h3 class="modal-title">
+                        <span>👨‍🚀 外星收藏艙</span>
+                    </h3>
+                </div>
+                <button id="closeCapsuleBtn" class="modal-close-btn">✕</button>
+            </div>
+            <div id="capsuleEmptyHint" class="hidden capsule-empty-hint">
+                目前收藏艙內還沒有小太空人，快去捕捉吧！
+            </div>
+            <div id="capsuleGrid" class="cards-grid custom-scroll">
+                <!-- 動態生成已進入收藏艙的太空人卡片 (高度與圖鑑一致) -->
+            </div>
+        </div>
+    </div>
+
+    <!-- 開始畫面 Overlay -->
+    <div id="startScreen" class="overlay-screen">
+        <div class="glass-panel start-card">
+            <!-- 上方外星符號按鈕：點擊召喚觸手依序抓走棉花糖、奶油、柚子、晴空 -->
+            <button id="alienSummonBtn" type="button" class="alien-summon-btn btn-bounce" title="召喚外星觸手">
+                👾
+            </button>
+            <h1 class="game-title">
+                太空抓抓樂
+            </h1>
+            <p class="game-subtitle">
+                操縱外星怪物，將到處亂飄的小太空人通通抓走吧！
+            </p>
+
+            <!-- 角色預覽畫布 (加大高度預留更多空間給中間四個小太空人) -->
+            <div class="preview-box">
+                <canvas id="previewCanvas"></canvas>
+            </div>
+
+            <!-- 操作與規則說明 (僅保留手機操作與電腦操作) -->
+            <div class="controls-box">
+                <div class="control-item">
+                    <span class="bullet-purple">•</span>
+                    <span><b>手機操作：</b>觸控按住畫面拖曳或點擊目標，即可伸出觸手捕捉小太空人</span>
+                </div>
+                <div class="control-item">
+                    <span class="bullet-indigo">•</span>
+                    <span><b>電腦操作：</b>滑鼠點擊、拖曳畫面，或使用 WASD / 方向鍵操縱觸手出擊</span>
+                </div>
+            </div>
+
+            <!-- 開始捕捉行動按鈕：移除綠色，僅留紫色與紫藍，文字白色 -->
+            <button id="startBtn" class="primary-btn btn-bounce">
+                開始捕捉行動
+            </button>
+            <button id="startRosterBtn" class="secondary-btn btn-bounce">
+                <span>📖</span>
+                <span>太空人圖鑑</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- 遊戲勝利結算 Overlay (去除 emoji、無計時不算分) -->
+    <div id="victoryScreen" class="hidden overlay-screen victory-bg">
+        <div class="glass-panel victory-card">
+            <h2 class="victory-title">捕獲大成功！</h2>
+            <p class="victory-desc">所有小太空人都已進入外星收藏艙</p>
+
+            <div class="victory-actions">
+                <button id="restartBtn" class="primary-btn btn-bounce">
+                    再玩一次
+                </button>
+                <button id="homeBtn" class="secondary-btn btn-bounce">
+                    返回首頁
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * 太空抓抓樂 (100% 離線永久保存版)
+         * - 零外部網路連線、零外部字型、零外部框架與音效檔
+         * - 100% 維持原本可愛人物模型比例、髮型髮色、頸圈與外星怪物設計
+         * - 36 位太空人都曾經捕捉過且全數進入收藏艙即達成「捕獲大成功！」
+         * - 收藏艙可檢視已捕獲並飄浮中的太空人（維持被抓時的 ＞_＜ 驚慌表情），並可釋放回太空再次捕捉，已捕捉總數不增不減
+         */
+
+        // ==========================================
+        // 1. 原生 Web Audio API 離線音效引擎
+        // ==========================================
+        class SoundManager {
+            constructor() {
+                this.ctx = null;
+                this.enabled = true;
+            }
+            async init() {
+                if (!this.ctx) {
+                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                    if (AudioCtx) this.ctx = new AudioCtx();
+                }
+                if (this.ctx && this.ctx.state === 'suspended') {
+                    await this.ctx.resume();
+                }
+            }
+            playTone(freq, type, duration, vol = 0.15, slideFreq = null) {
+                if (!this.enabled || !this.ctx) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, now);
+                if (slideFreq) osc.frequency.exponentialRampToValueAtTime(slideFreq, now + duration);
+                gain.gain.setValueAtTime(vol, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + duration);
+            }
+            playGrab() { this.playTone(320, 'sine', 0.16, 0.14, 520); }
+            playCapture() {
+                this.playTone(523.25, 'triangle', 0.15, 0.16, 783.99);
+                setTimeout(() => this.playTone(1046.5, 'sine', 0.22, 0.14), 80);
+            }
+            playRelease() {
+                this.playTone(620, 'sine', 0.18, 0.14, 340);
+            }
+            playDash() { this.playTone(260, 'sine', 0.18, 0.14, 440); }
+            playVictory() {
+                [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+                    setTimeout(() => this.playTone(f, 'triangle', 0.28, 0.16), i * 110);
+                });
+            }
+        }
+        const sound = new SoundManager();
+
+        // ==========================================
+        // 2. 36 位白色太空人設定檔 (完整維持原本人物設計)
+        // ==========================================
+        const ASTRONAUT_PROFILES = [
+            { id: 1,  name: '紅豆',   gender: 'B', collarColor: '#e2786c', hairColor: '#6b4f3a', hairStyle: 'side_sweep',     collarLabel: '紅豆紅頸圈',   hairLabel: '斜分帥氣瀏海',   hairColorName: '栗子深棕' },
+            { id: 2,  name: '靛青',   gender: 'B', collarColor: '#818cf8', hairColor: '#2d3748', hairStyle: 'feather_fringe', collarLabel: '星夜靛頸圈',   hairLabel: '微風羽翼瀏海',   hairColorName: '午夜深藍灰' },
+            { id: 3,  name: '青葉',   gender: 'G', collarColor: '#4ade80', hairColor: '#2d3748', hairStyle: 'bob',            collarLabel: '青葉綠頸圈',   hairLabel: '齊瀏海妹妹頭',   hairColorName: '午夜深藍灰' },
+            { id: 4,  name: '咖啡',   gender: 'B', collarColor: '#a36744', hairColor: '#4a3525', hairStyle: 'round_bowl',     collarLabel: '咖啡棕頸圈',   hairLabel: '圓弧蘑菇瀏海',   hairColorName: '濃黑咖啡' },
+            { id: 5,  name: '蜜柑',   gender: 'G', collarColor: '#fb923c', hairColor: '#a46446', hairStyle: 'wavy_bangs',     collarLabel: '蜜柑橘頸圈',   hairLabel: '波浪層次瀏海',   hairColorName: '紅銅茶棕' },
+            { id: 6,  name: '檸檬',   gender: 'G', collarColor: '#fadb14', hairColor: '#e09f5a', hairStyle: 'side_curl',      collarLabel: '檸檬黃頸圈',   hairLabel: '側捲俏皮瀏海',   hairColorName: '暖焦糖橘棕' },
+            { id: 7,  name: '紫羅蘭', gender: 'G', collarColor: '#c084fc', hairColor: '#5c4d7d', hairStyle: 'hime_cut',       collarLabel: '薰衣草頸圈',   hairLabel: '公主切齊瀏海',   hairColorName: '霧感深紫' },
+            { id: 8,  name: '芥末',   gender: 'B', collarColor: '#adc99f', hairColor: '#718096', hairStyle: 'round_bowl',     collarLabel: '芥末綠頸圈',   hairLabel: '圓弧蘑菇瀏海',   hairColorName: '銀灰亞麻' },
+            { id: 9,  name: '甘草',   gender: 'B', collarColor: '#878699', hairColor: '#2d3748', hairStyle: 'layered_cross',  collarLabel: '甘草灰頸圈',   hairLabel: '雙層交錯瀏海',   hairColorName: '午夜深藍灰' },
+            { id: 10, name: '珊瑚',   gender: 'B', collarColor: '#f87171', hairColor: '#4a3525', hairStyle: 'center_part',    collarLabel: '珊瑚紅頸圈',   hairLabel: '中分八字瀏海',   hairColorName: '濃黑咖啡' },
+            { id: 11, name: '薔薇',   gender: 'G', collarColor: '#f472b6', hairColor: '#8d5b4c', hairStyle: 'triple_tuft',    collarLabel: '薔薇粉頸圈',   hairLabel: '三簇羽毛瀏海',   hairColorName: '暖玫瑰棕' },
+            { id: 12, name: '薄荷',   gender: 'G', collarColor: '#98f9c1', hairColor: '#718096', hairStyle: 'bob',            collarLabel: '薄荷綠頸圈',   hairLabel: '齊瀏海妹妹頭',   hairColorName: '銀灰亞麻' },
+            { id: 13, name: '碧波',   gender: 'B', collarColor: '#2dd4bf', hairColor: '#718096', hairStyle: 'm_bangs',        collarLabel: '湖水綠頸圈',   hairLabel: 'M字空氣瀏海',    hairColorName: '銀灰亞麻' },
+            { id: 14, name: '群青',   gender: 'B', collarColor: '#5773c1', hairColor: '#2d3748', hairStyle: 'comma_bangs',    collarLabel: '群青藍頸圈',   hairLabel: '柔和逗號瀏海',   hairColorName: '午夜深藍灰' },
+            { id: 15, name: '草莓',   gender: 'G', collarColor: '#f28e97', hairColor: '#8d5b4c', hairStyle: 'spiky_five',     collarLabel: '草莓粉頸圈',   hairLabel: '五齒元氣瀏海',   hairColorName: '暖玫瑰棕' },
+            { id: 16, name: '葡萄',   gender: 'B', collarColor: '#a782b2', hairColor: '#5c4d7d', hairStyle: 'curly',          collarLabel: '葡萄紫頸圈',   hairLabel: '蓬鬆雲朵瀏海',   hairColorName: '霧感深紫' },
+            { id: 17, name: '柚子',   gender: 'B', collarColor: '#a3e635', hairColor: '#b7791f', hairStyle: 'curly',          collarLabel: '柚子綠頸圈',   hairLabel: '蓬鬆雲朵瀏海',   hairColorName: '琥珀金棕' },
+            { id: 18, name: '黃金',   gender: 'B', collarColor: '#ddce90', hairColor: '#b7791f', hairStyle: 'side_sweep',     collarLabel: '黃金色頸圈',   hairLabel: '斜分帥氣瀏海',   hairColorName: '琥珀金棕' },
+            { id: 19, name: '海沫',   gender: 'G', collarColor: '#a7f9e5', hairColor: '#c3a17e', hairStyle: 'bob',            collarLabel: '海沫青頸圈',   hairLabel: '柔順齊瀏海',     hairColorName: '淺奶茶棕' },
+            { id: 20, name: '晴空',   gender: 'B', collarColor: '#56ccf2', hairColor: '#6b4f3a', hairStyle: 'spiky',          collarLabel: '天空藍頸圈',   hairLabel: '元氣鋸齒瀏海',   hairColorName: '栗子深棕' },
+            { id: 21, name: '奶油',   gender: 'B', collarColor: '#f9f9a9', hairColor: '#e09f5a', hairStyle: 'triple_tuft',    collarLabel: '奶油黃頸圈',   hairLabel: '三簇羽毛瀏海',   hairColorName: '暖焦糖橘棕' },
+            { id: 22, name: '棉花糖', gender: 'G', collarColor: '#f9b3e2', hairColor: '#c3a17e', hairStyle: 'wavy_bangs',     collarLabel: '棉花糖頸圈',   hairLabel: '波浪層次瀏海',   hairColorName: '淺奶茶棕' },
+            { id: 23, name: '森林',   gender: 'B', collarColor: '#4bb769', hairColor: '#4a3525', hairStyle: 'spiky_five',     collarLabel: '森林綠頸圈',   hairLabel: '五齒元氣瀏海',   hairColorName: '濃黑咖啡' },
+            { id: 24, name: '蜂蜜',   gender: 'G', collarColor: '#f9d690', hairColor: '#b7791f', hairStyle: 'side_curl',      collarLabel: '蜂蜜金頸圈',   hairLabel: '側捲俏皮瀏海',   hairColorName: '琥珀金棕' },
+            { id: 25, name: '茉莉',   gender: 'G', collarColor: '#def9c7', hairColor: '#6b4f3a', hairStyle: 'triple_tuft',    collarLabel: '茉莉綠頸圈',   hairLabel: '三簇羽毛瀏海',   hairColorName: '栗子深棕' },
+            { id: 26, name: '小櫻',   gender: 'G', collarColor: '#ffc4dd', hairColor: '#c3a17e', hairStyle: 'double_arch',    collarLabel: '櫻花粉頸圈',   hairLabel: '經典雙弧瀏海',   hairColorName: '淺奶茶棕' },
+            { id: 27, name: '小楓',   gender: 'G', collarColor: '#ed9d7d', hairColor: '#a46446', hairStyle: 'side_curl',      collarLabel: '楓葉橘頸圈',   hairLabel: '側捲俏皮瀏海',   hairColorName: '紅銅茶棕' },
+            { id: 28, name: '小松',   gender: 'B', collarColor: '#77b29c', hairColor: '#4a3525', hairStyle: 'side_sweep',     collarLabel: '青松綠頸圈',   hairLabel: '斜分帥氣瀏海',   hairColorName: '濃黑咖啡' },
+            { id: 29, name: '橄欖',   gender: 'B', collarColor: '#dec855', hairColor: '#b7791f', hairStyle: 'double_arch',    collarLabel: '橄欖黃頸圈',   hairLabel: '經典雙弧瀏海',   hairColorName: '琥珀金棕' },
+            { id: 30, name: '蒼霧',   gender: 'B', collarColor: '#9fc1ce', hairColor: '#718096', hairStyle: 'side_sweep',     collarLabel: '蒼霧藍頸圈',   hairLabel: '斜分帥氣瀏海',   hairColorName: '銀灰亞麻' },
+            { id: 31, name: '巧克力', gender: 'B', collarColor: '#d18e4f', hairColor: '#4a3525', hairStyle: 'm_bangs',        collarLabel: '巧克力頸圈',   hairLabel: 'M字空氣瀏海',    hairColorName: '濃黑咖啡' },
+            { id: 32, name: '琥珀',   gender: 'B', collarColor: '#fbbf24', hairColor: '#6b4f3a', hairStyle: 'round_bowl',     collarLabel: '琥珀金頸圈',   hairLabel: '圓弧蘑菇瀏海',   hairColorName: '栗子深棕' },
+            { id: 33, name: '丁香',   gender: 'G', collarColor: '#eeceff', hairColor: '#718096', hairStyle: 'side_curl',      collarLabel: '丁香紫頸圈',   hairLabel: '側捲俏皮瀏海',   hairColorName: '銀灰亞麻' },
+            { id: 34, name: '蜜桃',   gender: 'G', collarColor: '#ffd6de', hairColor: '#8d5b4c', hairStyle: 'double_arch',    collarLabel: '蜜桃粉頸圈',   hairLabel: '經典雙弧瀏海',   hairColorName: '暖玫瑰棕' },
+            { id: 35, name: '繡球',   gender: 'B', collarColor: '#c0c3f9', hairColor: '#c3a17e', hairStyle: 'spiky_five',     collarLabel: '繡球藍頸圈',   hairLabel: '五齒元氣瀏海',   hairColorName: '淺奶茶棕' },
+            { id: 36, name: '雪球',   gender: 'B', collarColor: '#c2f2f9', hairColor: '#c3a17e', hairStyle: 'curly',          collarLabel: '雪球冰頸圈',   hairLabel: '蓬鬆雲朵瀏海',   hairColorName: '淺奶茶棕' }
+        ];
+
+        // ==========================================
+        // 3. 角色高精度繪製系統 (完整維持原本模型與細節)
+        // ==========================================
+        function drawWhiteAstronaut(ctx, astro) {
+            ctx.save();
+            ctx.translate(astro.x, astro.y);
+            ctx.rotate(astro.currentAngle || 0);
+
+            const s = astro.scale;
+            ctx.scale(s, s);
+
+            // 固定配色：純白太空服 + 柔和暖灰描邊
+            const suitColor = '#ffffff';
+            const suitShadow = '#eef2f7';
+            const highlightColor = '#e2e8f0';
+            const strokeColor = '#8c7a6b';
+            const skinColor = '#fff2df';
+            const cheekColor = '#fbd0dc';
+            const hairColor = astro.profile.hairColor;
+            const collarColor = astro.profile.collarColor;
+            const hairStyle = astro.profile.hairStyle;
+
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+            ctx.lineWidth = 3.2;
+            ctx.strokeStyle = strokeColor;
+
+            // --- 1. 背後氧氣背包 (純白色) ---
+            ctx.fillStyle = suitShadow;
+            ctx.beginPath();
+            ctx.roundRect(-34, -18, 68, 46, 16);
+            ctx.fill();
+            ctx.stroke();
+
+            // --- 2. 左右手臂 (被抓住或處於收藏艙時會驚慌揮舞) ---
+            const isPanicked = Boolean(astro.grabbedBy || astro.isCapturedPanic);
+            const panicMult = isPanicked ? 2.8 : 1.0;
+            const waveLeft = Math.sin(astro.animTime * 3.5 * panicMult + astro.phaseOffset) * (isPanicked ? 0.35 : 0.18);
+            const waveRight = Math.cos(astro.animTime * 3.5 * panicMult + astro.phaseOffset) * (isPanicked ? 0.35 : 0.18);
+
+            // 左手
+            ctx.save();
+            ctx.translate(-29, 4);
+            ctx.rotate((isPanicked ? -0.45 : 0.25) + waveLeft);
+            ctx.fillStyle = suitColor;
+            ctx.beginPath();
+            ctx.roundRect(-24, -10, 28, 22, 11);
+            ctx.fill();
+            ctx.stroke();
+            ctx.strokeStyle = highlightColor;
+            ctx.lineWidth = 2.4;
+            ctx.beginPath();
+            ctx.moveTo(-14, -6);
+            ctx.lineTo(-14, 7);
+            ctx.stroke();
+            ctx.restore();
+
+            // 右手
+            ctx.save();
+            ctx.translate(29, 4);
+            ctx.rotate((isPanicked ? 0.45 : -0.25) + waveRight);
+            ctx.fillStyle = suitColor;
+            ctx.strokeStyle = strokeColor;
+            ctx.lineWidth = 3.2;
+            ctx.beginPath();
+            ctx.roundRect(-4, -10, 28, 22, 11);
+            ctx.fill();
+            ctx.stroke();
+            ctx.strokeStyle = highlightColor;
+            ctx.lineWidth = 2.4;
+            ctx.beginPath();
+            ctx.moveTo(14, -6);
+            ctx.lineTo(14, 7);
+            ctx.stroke();
+            ctx.restore();
+
+            // --- 3. 身體與雙腿 ---
+            ctx.strokeStyle = strokeColor;
+            ctx.lineWidth = 3.2;
+            ctx.fillStyle = suitColor;
+
+            ctx.beginPath();
+            ctx.moveTo(-29, -4);
+            ctx.quadraticCurveTo(-34, 18, -30, 38);
+            // 左腿
+            ctx.lineTo(-29, 55);
+            ctx.quadraticCurveTo(-29, 64, -16, 64);
+            ctx.quadraticCurveTo(-4, 64, -4, 54);
+            ctx.lineTo(-4, 44);
+            // 褲檔弧線
+            ctx.quadraticCurveTo(0, 42, 4, 44);
+            // 右腿
+            ctx.lineTo(4, 54);
+            ctx.quadraticCurveTo(4, 64, 16, 64);
+            ctx.quadraticCurveTo(29, 64, 29, 55);
+            ctx.lineTo(30, 38);
+            // 右側身
+            ctx.quadraticCurveTo(34, 18, 29, -4);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+
+            // 褲管線條細節
+            ctx.beginPath();
+            ctx.moveTo(-29, 49);
+            ctx.quadraticCurveTo(-16, 52, -4, 49);
+            ctx.moveTo(4, 49);
+            ctx.quadraticCurveTo(16, 52, 29, 49);
+            ctx.moveTo(-4, 43);
+            ctx.quadraticCurveTo(0, 41, 4, 43);
+            ctx.stroke();
+
+            // 腿部淺灰反光條
+            ctx.strokeStyle = highlightColor;
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            ctx.moveTo(-25, 44);
+            ctx.lineTo(-9, 45);
+            ctx.moveTo(9, 45);
+            ctx.lineTo(25, 44);
+            ctx.stroke();
+
+            // 胸前圓角矩形控制面板
+            ctx.strokeStyle = strokeColor;
+            ctx.lineWidth = 2.8;
+            ctx.fillStyle = suitColor;
+            ctx.beginPath();
+            ctx.roundRect(-16, 6, 32, 20, 6);
+            ctx.fill();
+            ctx.stroke();
+
+            // 面板上的同色系指示燈與小橫條
+            ctx.fillStyle = collarColor;
+            ctx.beginPath();
+            ctx.arc(-8, 16, 3.2, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = strokeColor;
+            ctx.lineWidth = 1.8;
+            ctx.beginPath();
+            ctx.moveTo(0, 14);
+            ctx.lineTo(10, 14);
+            ctx.moveTo(0, 18);
+            ctx.lineTo(8, 18);
+            ctx.stroke();
+
+            // --- 4. 太空頭盔外罩 (純白色) + 專屬彩色頸圈 ---
+            ctx.fillStyle = suitColor;
+            ctx.strokeStyle = strokeColor;
+            ctx.lineWidth = 3.2;
+            ctx.beginPath();
+            ctx.ellipse(0, -28, 37, 34, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            // 專屬彩色頸圈
+            ctx.save();
+            const drawCollarPath = () => {
+                ctx.beginPath();
+                ctx.moveTo(-26.5, -5);
+                ctx.quadraticCurveTo(0, 3.5, 26.5, -5);
+                ctx.quadraticCurveTo(28.5, -1.75, 26.5, 1.5);
+                ctx.quadraticCurveTo(0, 10, -26.5, 1.5);
+                ctx.quadraticCurveTo(-28.5, -1.75, -26.5, -5);
+                ctx.closePath();
+            };
+
+            drawCollarPath();
+            ctx.fillStyle = collarColor;
+            ctx.fill();
+
+            drawCollarPath();
+            ctx.strokeStyle = strokeColor;
+            ctx.lineWidth = 2.8;
+            ctx.stroke();
+            ctx.restore();
+
+            // --- 5. 頭盔面罩與多變髮型 ---
+            ctx.fillStyle = skinColor;
+            ctx.beginPath();
+            ctx.ellipse(0, -25, 29, 24, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // 腮紅
+            ctx.fillStyle = cheekColor;
+            ctx.beginPath();
+            ctx.ellipse(-16, -20, 4.5, 3, 0, 0, Math.PI * 2);
+            ctx.ellipse(16, -20, 4.5, 3, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // 裁切在面罩範圍內繪製頭髮
+            ctx.save();
+            ctx.beginPath();
+            ctx.ellipse(0, -25, 29, 24, 0, 0, Math.PI * 2);
+            ctx.clip();
+
+            ctx.fillStyle = hairColor;
+            ctx.beginPath();
+            ctx.arc(0, -26, 28.5, Math.PI * 1.02, Math.PI * 1.98);
+
+            switch (hairStyle) {
+                case 'spiky':
+                    ctx.lineTo(23, -31.5);
+                    ctx.lineTo(15, -36);
+                    ctx.lineTo(7, -31.5);
+                    ctx.lineTo(0, -36.5);
+                    ctx.lineTo(-7, -31.5);
+                    ctx.lineTo(-15, -36);
+                    ctx.lineTo(-23, -31.5);
+                    break;
+                case 'spiky_five':
+                    ctx.lineTo(24, -31.5);
+                    ctx.lineTo(18, -36);
+                    ctx.lineTo(12, -31.5);
+                    ctx.lineTo(6, -36);
+                    ctx.lineTo(0, -31.5);
+                    ctx.lineTo(-6, -36);
+                    ctx.lineTo(-12, -31.5);
+                    ctx.lineTo(-18, -36);
+                    ctx.lineTo(-24, -31.5);
+                    break;
+                case 'bob':
+                    ctx.lineTo(28, -32);
+                    ctx.quadraticCurveTo(0, -31, -28, -32);
+                    break;
+                case 'hime_cut':
+                    ctx.lineTo(27, -16);
+                    ctx.lineTo(20, -16);
+                    ctx.lineTo(19, -33);
+                    ctx.lineTo(-19, -33);
+                    ctx.lineTo(-20, -16);
+                    ctx.lineTo(-27, -16);
+                    break;
+                case 'side_curl':
+                    ctx.quadraticCurveTo(22, -26, 14, -34);
+                    ctx.quadraticCurveTo(4, -29, -4, -36);
+                    ctx.quadraticCurveTo(-16, -29, -28, -28);
+                    break;
+                case 'wavy_bangs':
+                    ctx.quadraticCurveTo(21, -28, 12, -35);
+                    ctx.quadraticCurveTo(4, -29, -2, -36);
+                    ctx.quadraticCurveTo(-12, -28, -28, -30);
+                    break;
+                case 'center_part':
+                    ctx.quadraticCurveTo(22, -25, 16, -24);
+                    ctx.quadraticCurveTo(6, -30, 0, -41);
+                    ctx.quadraticCurveTo(-6, -30, -16, -24);
+                    ctx.quadraticCurveTo(-22, -25, -28, -28);
+                    break;
+                case 'side_sweep':
+                    ctx.quadraticCurveTo(18, -31, 6, -35);
+                    ctx.quadraticCurveTo(-12, -31, -28, -27);
+                    break;
+                case 'curly':
+                    ctx.quadraticCurveTo(22, -31, 16, -36);
+                    ctx.quadraticCurveTo(10, -31, 5, -36);
+                    ctx.quadraticCurveTo(0, -31, -5, -36);
+                    ctx.quadraticCurveTo(-10, -31, -16, -36);
+                    ctx.quadraticCurveTo(-22, -31, -28, -28);
+                    break;
+                case 'm_bangs':
+                    ctx.quadraticCurveTo(20, -29, 12, -37);
+                    ctx.quadraticCurveTo(4, -29, 0, -33);
+                    ctx.quadraticCurveTo(-4, -29, -12, -37);
+                    ctx.quadraticCurveTo(-20, -29, -28, -28);
+                    break;
+                case 'triple_tuft':
+                    ctx.quadraticCurveTo(20, -33, 14, -37);
+                    ctx.quadraticCurveTo(7, -32, 0, -37);
+                    ctx.quadraticCurveTo(-7, -32, -14, -37);
+                    ctx.quadraticCurveTo(-20, -33, -28.2, -28);
+                    break;
+                case 'round_bowl':
+                    ctx.quadraticCurveTo(16, -35, 0, -35);
+                    ctx.quadraticCurveTo(-16, -35, -28, -29);
+                    break;
+                case 'double_arch':
+                    ctx.quadraticCurveTo(18, -31, 8, -37);
+                    ctx.quadraticCurveTo(0, -31, -8, -37);
+                    ctx.quadraticCurveTo(-18, -31, -28.3, -28.6);
+                    break;
+                case 'feather_fringe':
+                    ctx.quadraticCurveTo(22, -29, 13, -34);
+                    ctx.quadraticCurveTo(7, -30, 3, -36);
+                    ctx.quadraticCurveTo(-3, -30, -10, -35);
+                    ctx.quadraticCurveTo(-19, -29, -28, -27);
+                    break;
+                case 'layered_cross':
+                    ctx.quadraticCurveTo(20, -30, 10, -35);
+                    ctx.quadraticCurveTo(2, -31, -3, -38);
+                    ctx.quadraticCurveTo(-11, -31, -18, -34);
+                    ctx.quadraticCurveTo(-24, -30, -28, -28);
+                    break;
+                case 'comma_bangs':
+                    ctx.quadraticCurveTo(21, -28, 13, -33);
+                    ctx.quadraticCurveTo(6, -37, 1, -31);
+                    ctx.quadraticCurveTo(-5, -27, -11, -36);
+                    ctx.quadraticCurveTo(-20, -30, -28, -28);
+                    break;
+                case 'curtain_wisps':
+                    ctx.quadraticCurveTo(24, -22, 18, -20);
+                    ctx.quadraticCurveTo(11, -28, 4, -35);
+                    ctx.quadraticCurveTo(0, -39, -4, -35);
+                    ctx.quadraticCurveTo(-11, -28, -18, -20);
+                    ctx.quadraticCurveTo(-24, -22, -28, -27);
+                    break;
+                case 'textured_crop':
+                    ctx.quadraticCurveTo(23, -29, 17, -33);
+                    ctx.lineTo(12, -30);
+                    ctx.lineTo(6, -36);
+                    ctx.lineTo(1, -31);
+                    ctx.lineTo(-5, -37);
+                    ctx.lineTo(-12, -32);
+                    ctx.quadraticCurveTo(-20, -34, -28, -28);
+                    break;
+            }
+            ctx.closePath();
+            ctx.fill();
+            ctx.restore();
+
+            // 重新描繪頭盔面罩外框線條
+            ctx.strokeStyle = strokeColor;
+            ctx.lineWidth = 3.2;
+            ctx.beginPath();
+            ctx.ellipse(0, -25, 29, 24, 0, 0, Math.PI * 2);
+            ctx.stroke();
+
+            // 面罩玻璃高光弧線
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 3.2;
+            ctx.beginPath();
+            ctx.ellipse(0, -25, 25, 20.5, 0, Math.PI * 0.96, Math.PI * 1.15);
+            ctx.stroke();
+
+            // --- 6. 表情 (被觸手抓住或在收藏艙時會變成 ＞_＜ 驚慌表情) ---
+            ctx.strokeStyle = strokeColor;
+            ctx.fillStyle = strokeColor;
+            ctx.lineWidth = 2.6;
+
+            if (isPanicked) {
+                // ＞_＜ 表情
+                ctx.lineWidth = 2.4;
+                // 左眼 ＞
+                ctx.beginPath();
+                ctx.moveTo(-14, -26.5);
+                ctx.lineTo(-9.5, -24);
+                ctx.lineTo(-14, -21.5);
+                ctx.stroke();
+
+                // 右眼 ＜
+                ctx.beginPath();
+                ctx.moveTo(14, -26.5);
+                ctx.lineTo(9.5, -24);
+                ctx.lineTo(14, -21.5);
+                ctx.stroke();
+
+                // 鼻樑小弧線
+                ctx.beginPath();
+                ctx.arc(0, -22, 2.2, Math.PI * 1.1, Math.PI * 1.9);
+                ctx.stroke();
+
+                // 緊抿的 _ 嘴巴
+                ctx.beginPath();
+                ctx.moveTo(-4.5, -16.5);
+                ctx.quadraticCurveTo(0, -17.5, 4.5, -16.5);
+                ctx.stroke();
+            } else {
+                // 悠閒飄浮的豆豆眼與微笑
+                ctx.beginPath();
+                ctx.ellipse(-11, -24, 1.8, 2.5, 0, 0, Math.PI * 2);
+                ctx.ellipse(11, -24, 1.8, 2.5, 0, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.beginPath();
+                ctx.arc(0, -22, 2.2, Math.PI * 1.1, Math.PI * 1.9);
+                ctx.stroke();
+
+                ctx.beginPath();
+                ctx.arc(0, -18, 4.5, 0.15 * Math.PI, 0.85 * Math.PI);
+                ctx.stroke();
+            }
+
+            ctx.restore();
+        }
+
+        // ==========================================
+        // 4. 外星觸手獵手繪製與物理模擬系統
+        // ==========================================
+        class AlienHunter {
+            constructor(x, y) {
+                this.x = x;
+                this.y = y;
+                this.radius = 36;
+                this.animTime = 0;
+                this.eyeLookX = 0;
+                this.eyeLookY = 0;
+
+                this.controlActive = false;
+                this.cursorX = x;
+                this.cursorY = y - 110;
+                this.maxTentacleReach = Math.min(width, height) * 0.46;
+
+                this.tentacles = [];
+                const numTentacles = 6;
+                const segCount = 12;
+                for (let i = 0; i < numTentacles; i++) {
+                    const baseAngle = (i / numTentacles) * Math.PI * 2 - Math.PI / 2;
+                    const points = [];
+                    for (let j = 0; j < segCount; j++) {
+                        points.push({ x: x, y: y });
+                    }
+                    this.tentacles.push({
+                        id: i,
+                        isPrimary: i === 0,
+                        baseAngle,
+                        points,
+                        segLen: 13,
+                        targetAstro: null,
+                        grabProgress: 0,
+                        phase: i * 1.1
+                    });
+                }
+            }
+
+            setTentacleTarget(px, py, active = true) {
+                this.controlActive = active;
+                const dx = px - this.x;
+                const dy = py - this.y;
+                const dist = Math.hypot(dx, dy);
+                this.maxTentacleReach = Math.max(width, height) * 0.52;
+
+                if (dist > this.maxTentacleReach) {
+                    this.cursorX = this.x + (dx / dist) * this.maxTentacleReach;
+                    this.cursorY = this.y + (dy / dist) * this.maxTentacleReach;
+                } else {
+                    this.cursorX = px;
+                    this.cursorY = py;
+                }
+            }
+
+            update(dt, astronauts) {
+                this.animTime += dt;
+                this.maxTentacleReach = Math.max(width, height) * 0.52;
+
+                const primaryTentacle = this.tentacles[0];
+                const aimAngle = Math.atan2(this.cursorY - this.y, this.cursorX - this.x);
+                primaryTentacle.baseAngle = aimAngle;
+
+                for (const t of this.tentacles) {
+                    if (t.targetAstro && (t.targetAstro.captured || t.targetAstro.grabbedBy !== t)) {
+                        t.targetAstro = null;
+                        t.grabProgress = 0;
+                    }
+
+                    const rootX = this.x + Math.cos(t.baseAngle) * (this.radius * 0.65);
+                    const rootY = this.y + Math.sin(t.baseAngle) * (this.radius * 0.65);
+                    t.points[0].x = rootX;
+                    t.points[0].y = rootY;
+
+                    if (!t.targetAstro) {
+                        if (t.isPrimary) {
+                            let hitAstro = null;
+                            let bestDist = Infinity;
+                            for (const astro of astronauts) {
+                                if (astro.captured || astro.grabbedBy) continue;
+                                for (let k = 2; k < t.points.length; k++) {
+                                    const d = Math.hypot(astro.x - t.points[k].x, astro.y - t.points[k].y);
+                                    if (d < astro.radius + 22 && d < bestDist) {
+                                        bestDist = d;
+                                        hitAstro = astro;
+                                    }
+                                }
+                            }
+                            if (hitAstro) {
+                                t.targetAstro = hitAstro;
+                                hitAstro.grabbedBy = t;
+                                hitAstro.nearTentacleTimer = 0;
+                                t.grabProgress = 0.25;
+                                sound.playGrab();
+                                spawnParticles(hitAstro.x, hitAstro.y, '#c084fc', 10, 100);
+                            }
+                        } else {
+                            let readyAstro = null;
+                            let minDist = 135;
+                            for (const astro of astronauts) {
+                                if (astro.captured || astro.grabbedBy) continue;
+                                const d = Math.hypot(astro.x - this.x, astro.y - this.y);
+                                if (d < minDist && (astro.nearTentacleTimer || 0) >= 3.0) {
+                                    minDist = d;
+                                    readyAstro = astro;
+                                }
+                            }
+                            if (readyAstro) {
+                                t.targetAstro = readyAstro;
+                                readyAstro.grabbedBy = t;
+                                readyAstro.nearTentacleTimer = 0;
+                                t.grabProgress = 0.15;
+                                sound.playGrab();
+                                spawnParticles(readyAstro.x, readyAstro.y, '#c084fc', 8, 90);
+                            }
+                        }
+                    }
+
+                    if (t.targetAstro) {
+                        const astro = t.targetAstro;
+                        t.grabProgress = Math.min(1, t.grabProgress + dt * 2.4);
+
+                        const distToCore = Math.hypot(astro.x - this.x, astro.y - this.y);
+
+                        if (t.grabProgress > 0.2) {
+                            const pullStrength = 285 * dt;
+                            const ang = Math.atan2(this.y - astro.y, this.x - astro.x);
+                            astro.x += Math.cos(ang) * pullStrength;
+                            astro.y += Math.sin(ang) * pullStrength;
+                            astro.currentAngle += 7.5 * dt;
+                        }
+
+                        if (distToCore < this.radius + astro.radius * 0.5) {
+                            captureAstronaut(astro);
+                            t.targetAstro = null;
+                            t.grabProgress = 0;
+                            if (t.isPrimary) {
+                                this.controlActive = false;
+                                const keepAngle = Math.atan2(this.cursorY - this.y, this.cursorX - this.x);
+                                this.cursorX = this.x + Math.cos(keepAngle) * 110;
+                                this.cursorY = this.y + Math.sin(keepAngle) * 110;
+                            }
+                            continue;
+                        }
+
+                        const segs = t.points.length;
+                        for (let i = 1; i < segs; i++) {
+                            const ratio = i / (segs - 1);
+                            const perpAngle = Math.atan2(astro.y - rootY, astro.x - rootX) + Math.PI / 2;
+                            const wave = Math.sin(ratio * Math.PI * 2.5 + this.animTime * 11 + t.phase) * 14 * (1 - ratio * 0.35);
+
+                            const targetPx = rootX + (astro.x - rootX) * ratio + Math.cos(perpAngle) * wave;
+                            const targetPy = rootY + (astro.y - rootY) * ratio + Math.sin(perpAngle) * wave;
+
+                            t.points[i].x += (targetPx - t.points[i].x) * Math.min(1, dt * 24);
+                            t.points[i].y += (targetPy - t.points[i].y) * Math.min(1, dt * 24);
+                        }
+                    } else if (t.isPrimary) {
+                        const segs = t.points.length;
+                        const tipX = this.cursorX;
+                        const tipY = this.cursorY;
+                        const perpAngle = Math.atan2(tipY - rootY, tipX - rootX) + Math.PI / 2;
+                        const reachDist = Math.hypot(tipX - rootX, tipY - rootY);
+                        const waveAmp = Math.min(22, reachDist * 0.12);
+
+                        for (let i = 1; i < segs; i++) {
+                            const ratio = i / (segs - 1);
+                            const envelope = Math.sin(ratio * Math.PI);
+                            const wave = Math.sin(ratio * Math.PI * 2 - this.animTime * 8) * waveAmp * envelope;
+
+                            const desiredX = rootX + (tipX - rootX) * ratio + Math.cos(perpAngle) * wave;
+                            const desiredY = rootY + (tipY - rootY) * ratio + Math.sin(perpAngle) * wave;
+
+                            t.points[i].x += (desiredX - t.points[i].x) * Math.min(1, dt * 20);
+                            t.points[i].y += (desiredY - t.points[i].y) * Math.min(1, dt * 20);
+                        }
+                    } else {
+                        const segs = t.points.length;
+                        for (let i = 1; i < segs; i++) {
+                            const prev = t.points[i - 1];
+                            const sway = Math.sin(this.animTime * 3.8 + t.phase - i * 0.55) * 0.45;
+                            const angle = t.baseAngle + sway;
+                            const desiredX = prev.x + Math.cos(angle) * t.segLen;
+                            const desiredY = prev.y + Math.sin(angle) * t.segLen;
+
+                            t.points[i].x += (desiredX - t.points[i].x) * Math.min(1, dt * 15);
+                            t.points[i].y += (desiredY - t.points[i].y) * Math.min(1, dt * 15);
+                        }
+                    }
+                }
+
+                const lookAng = Math.atan2(this.cursorY - this.y, this.cursorX - this.x);
+                this.eyeLookX += (Math.cos(lookAng) * 5.5 - this.eyeLookX) * Math.min(1, dt * 12);
+                this.eyeLookY += (Math.sin(lookAng) * 5.5 - this.eyeLookY) * Math.min(1, dt * 12);
+            }
+
+            draw(ctx) {
+                ctx.save();
+
+                ctx.strokeStyle = 'rgba(192, 132, 252, 0.14)';
+                ctx.lineWidth = 1.5;
+                ctx.setLineDash([6, 10]);
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.maxTentacleReach, 0, Math.PI * 2);
+                ctx.stroke();
+                ctx.setLineDash([]);
+
+                const orderedTentacles = [...this.tentacles].sort((a, b) => (a.isPrimary ? 1 : 0) - (b.isPrimary ? 1 : 0));
+
+                for (const t of orderedTentacles) {
+                    const pts = t.points;
+                    for (let i = 0; i < pts.length - 1; i++) {
+                        const progress = i / (pts.length - 1);
+                        const baseThick = t.isPrimary ? 17 : 13;
+                        const thickness = baseThick * (1 - progress * 0.68);
+
+                        if (t.targetAstro) {
+                            ctx.strokeStyle = '#d946ef';
+                        } else if (t.isPrimary) {
+                            ctx.strokeStyle = '#a855f7';
+                        } else {
+                            ctx.strokeStyle = '#7e22ce';
+                        }
+
+                        ctx.lineWidth = thickness;
+                        ctx.lineCap = 'round';
+                        ctx.beginPath();
+                        ctx.moveTo(pts[i].x, pts[i].y);
+                        ctx.lineTo(pts[i + 1].x, pts[i + 1].y);
+                        ctx.stroke();
+
+                        if (i % 2 === 1) {
+                            ctx.fillStyle = t.targetAstro ? '#6ee7b7' : (t.isPrimary ? '#6ee7b7' : '#e879f9');
+                            ctx.beginPath();
+                            ctx.arc(pts[i].x, pts[i].y, thickness * 0.28, 0, Math.PI * 2);
+                            ctx.fill();
+                        }
+                    }
+
+                    if (t.isPrimary && !t.targetAstro) {
+                        const tip = pts[pts.length - 1];
+                        ctx.save();
+                        ctx.translate(tip.x, tip.y);
+                        ctx.strokeStyle = 'rgba(110, 231, 183, 0.85)';
+                        ctx.lineWidth = 2.2;
+                        ctx.beginPath();
+                        ctx.arc(0, 0, 14 + Math.sin(this.animTime * 8) * 2.5, 0, Math.PI * 2);
+                        ctx.stroke();
+
+                        ctx.fillStyle = '#6ee7b7';
+                        ctx.beginPath();
+                        ctx.arc(0, 0, 4, 0, Math.PI * 2);
+                        ctx.fill();
+                        ctx.restore();
+                    }
+                }
+
+                ctx.translate(this.x, this.y);
+                const pulse = 1 + Math.sin(this.animTime * 4.5) * 0.035;
+                ctx.scale(pulse, pulse);
+
+                const aura = ctx.createRadialGradient(0, 0, 10, 0, 0, 52);
+                aura.addColorStop(0, 'rgba(192, 132, 252, 0.68)');
+                aura.addColorStop(1, 'rgba(192, 132, 252, 0)');
+                ctx.fillStyle = aura;
+                ctx.beginPath();
+                ctx.arc(0, 0, 52, 0, Math.PI * 2);
+                ctx.fill();
+
+                const bodyGrad = ctx.createRadialGradient(-10, -12, 5, 0, 0, 38);
+                bodyGrad.addColorStop(0, '#e879f9');
+                bodyGrad.addColorStop(0.55, '#9333ea');
+                bodyGrad.addColorStop(1, '#4c1d95');
+
+                ctx.fillStyle = bodyGrad;
+                ctx.strokeStyle = '#f5d0fe';
+                ctx.lineWidth = 2.8;
+                ctx.beginPath();
+                ctx.arc(0, 0, this.radius, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+
+                ctx.strokeStyle = '#f0abfc';
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                ctx.moveTo(-12, -31);
+                ctx.quadraticCurveTo(-18, -45, -22, -43);
+                ctx.moveTo(12, -31);
+                ctx.quadraticCurveTo(18, -45, 22, -43);
+                ctx.stroke();
+
+                ctx.fillStyle = '#c084fc';
+                ctx.beginPath();
+                ctx.arc(-22, -43, 4, 0, Math.PI * 2);
+                ctx.arc(22, -43, 4, 0, Math.PI * 2);
+                ctx.fill();
+
+                const drawEye = (ex, ey, r) => {
+                    ctx.fillStyle = '#ffffff';
+                    ctx.beginPath();
+                    ctx.arc(ex, ey, r, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    ctx.fillStyle = '#1e1b4b';
+                    ctx.beginPath();
+                    ctx.arc(ex + this.eyeLookX * (r / 10), ey + this.eyeLookY * (r / 10), r * 0.55, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    ctx.fillStyle = '#ffffff';
+                    ctx.beginPath();
+                    ctx.arc(ex + this.eyeLookX * (r / 10) - r * 0.2, ey + this.eyeLookY * (r / 10) - r * 0.2, r * 0.22, 0, Math.PI * 2);
+                    ctx.fill();
+                };
+
+                drawEye(0, -5, 11);
+                drawEye(-18, 2, 6.8);
+                drawEye(18, 2, 6.8);
+
+                ctx.strokeStyle = '#fdf4ff';
+                ctx.lineWidth = 2.4;
+                ctx.lineCap = 'round';
+                ctx.beginPath();
+                ctx.arc(0, 11, 7, 0.15 * Math.PI, 0.85 * Math.PI);
+                ctx.stroke();
+
+                ctx.restore();
+            }
+        }
+
+        // ==========================================
+        // 5. 遊戲主狀態與永久本地存檔互動邏輯
+        // ==========================================
+        const STORAGE_KEY_STATS = 'space_grabber_permanent_stats_v1';
+        let permanentStats = {
+            totalClears: 0,
+            everDiscoveredIds: []
+        };
+        try {
+            const saved = localStorage.getItem(STORAGE_KEY_STATS);
+            if (saved) {
+                const parsed = JSON.parse(saved);
+                if (parsed && typeof parsed === 'object') {
+                    permanentStats.totalClears = Number(parsed.totalClears) || 0;
+                    permanentStats.everDiscoveredIds = Array.isArray(parsed.everDiscoveredIds) ? parsed.everDiscoveredIds : [];
+                }
+            }
+        } catch (e) {
+            // 忽略無痕模式儲存限制
+        }
+
+        function savePermanentStats() {
+            try {
+                localStorage.setItem(STORAGE_KEY_STATS, JSON.stringify(permanentStats));
+            } catch (e) {
+                // 忽略無痕模式儲存限制
+            }
+        }
+
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const previewCanvas = document.getElementById('previewCanvas');
+        const previewCtx = previewCanvas.getContext('2d');
+
+        let width = window.innerWidth;
+        let height = window.innerHeight;
+        let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+        let gameState = 'START';
+        let elapsedTime = 0;
+        let lastTime = 0;
+        let alien = null;
+        let astronauts = [];
+        let pendingProfiles = [];
+        let everCaughtIds = new Set(); // 紀錄曾經捕捉過的太空人 ID (釋放後不會降低，再次捕捉也不會增加)
+        let spawnTimer = 0;
+        let rosterCardCanvases = [];
+        let capsuleCardCanvases = [];
+        let stars = [];
+        let particles = [];
+        let floatingTexts = [];
+
+        // 主畫面預覽畫布狀態：依序抓走「棉花糖(#22)」->「奶油(#21)」->「柚子(#17)」->「晴空(#20)」
+        const PREVIEW_SAMPLE_IDS = [22, 20, 17, 21]; // 顯示順序：棉花糖、晴空、柚子、奶油
+        const PREVIEW_GRAB_ORDER = [22, 21, 17, 20]; // 抓走順序：第1次棉花糖、第2次奶油、第3次柚子、第4次晴空
+        let previewGrabStep = 0;
+        let previewGrabbedIds = new Set();
+        let previewTentacleAnim = null;
+
+        function resizeCanvas() {
+            const rect = canvas.getBoundingClientRect();
+            width = rect.width || document.documentElement.clientWidth || window.innerWidth;
+            height = rect.height || document.documentElement.clientHeight || window.innerHeight;
+            dpr = Math.min(window.devicePixelRatio || 1, 2);
+            canvas.width = Math.round(width * dpr);
+            canvas.height = Math.round(height * dpr);
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+            if (alien) {
+                alien.x = width * 0.5;
+                alien.y = height * 0.5;
+            }
+
+            if (previewCanvas) {
+                const pRect = previewCanvas.getBoundingClientRect();
+                if (pRect.width > 0 && pRect.height > 0) {
+                    previewCanvas.width = Math.round(pRect.width * dpr);
+                    previewCanvas.height = Math.round(pRect.height * dpr);
+                    previewCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+                }
+            }
+        }
+        window.addEventListener('resize', () => {
+            resizeCanvas();
+            initStars();
+        });
+        window.addEventListener('orientationchange', () => {
+            setTimeout(() => {
+                resizeCanvas();
+                initStars();
+            }, 120);
+        });
+
+        function initStars() {
+            stars = [];
+            const count = Math.floor((width * height) / 6000);
+            for (let i = 0; i < count; i++) {
+                stars.push({
+                    x: Math.random() * width,
+                    y: Math.random() * height,
+                    size: Math.random() * 2.2 + 0.5,
+                    alpha: Math.random() * 0.7 + 0.3,
+                    twinkle: Math.random() * Math.PI * 2
+                });
+            }
+        }
+
+        function spawnParticles(x, y, color, count = 14, speed = 150) {
+            for (let i = 0; i < count; i++) {
+                const angle = Math.random() * Math.PI * 2;
+                const spd = (Math.random() * 0.6 + 0.4) * speed;
+                particles.push({
+                    x,
+                    y,
+                    vx: Math.cos(angle) * spd,
+                    vy: Math.sin(angle) * spd,
+                    size: Math.random() * 4.5 + 2,
+                    color,
+                    life: 1,
+                    decay: Math.random() * 1.4 + 1.1
+                });
+            }
+        }
+
+        function spawnFloatingText(x, y, text, color) {
+            floatingTexts.push({ x, y, text, color, life: 1.25 });
+        }
+
+        function createAstronautEntity(profile, idx, spawnFromEdge = false) {
+            const baseScale = Math.min(0.68, Math.max(0.48, Math.min(width, height) / 950));
+            let ax, ay, vx, vy;
+            const speed = 42 + Math.random() * 35;
+
+            if (spawnFromEdge) {
+                const side = Math.floor(Math.random() * 4);
+                if (side === 0) {
+                    ax = 50 + Math.random() * (width - 100);
+                    ay = 65;
+                    const ang = Math.PI * (0.25 + Math.random() * 0.5);
+                    vx = Math.cos(ang) * speed;
+                    vy = Math.sin(ang) * speed;
+                } else if (side === 1) {
+                    ax = 50 + Math.random() * (width - 100);
+                    ay = height - 48;
+                    const ang = -Math.PI * (0.25 + Math.random() * 0.5);
+                    vx = Math.cos(ang) * speed;
+                    vy = Math.sin(ang) * speed;
+                } else if (side === 2) {
+                    ax = 24;
+                    ay = 85 + Math.random() * (height - 155);
+                    const ang = (Math.random() - 0.5) * Math.PI * 0.6;
+                    vx = Math.cos(ang) * speed;
+                    vy = Math.sin(ang) * speed;
+                } else {
+                    ax = width - 24;
+                    ay = 85 + Math.random() * (height - 155);
+                    const ang = Math.PI + (Math.random() - 0.5) * Math.PI * 0.6;
+                    vx = Math.cos(ang) * speed;
+                    vy = Math.sin(ang) * speed;
+                }
+            } else {
+                do {
+                    ax = 50 + Math.random() * (width - 100);
+                    ay = 85 + Math.random() * (height - 155);
+                } while (alien && Math.hypot(ax - alien.x, ay - alien.y) < 170);
+
+                const moveAngle = Math.random() * Math.PI * 2;
+                vx = Math.cos(moveAngle) * speed;
+                vy = Math.sin(moveAngle) * speed;
+            }
+
+            return {
+                profile,
+                x: ax,
+                y: ay,
+                vx,
+                vy,
+                radius: 32 * baseScale,
+                scale: baseScale,
+                currentAngle: (Math.random() - 0.5) * 0.5,
+                spinSpeed: (Math.random() - 0.5) * 1.1,
+                animTime: Math.random() * 10,
+                phaseOffset: idx * 0.7,
+                nearTentacleTimer: 0,
+                grabbedBy: null,
+                captured: false
+            };
+        }
+
+        function resetGame() {
+            elapsedTime = 0;
+            spawnTimer = 0;
+            particles = [];
+            floatingTexts = [];
+            everCaughtIds = new Set();
+            alien = new AlienHunter(width * 0.5, height * 0.5);
+
+            const shuffled = [...ASTRONAUT_PROFILES].sort(() => Math.random() - 0.5);
+            const initialTwelve = shuffled.slice(0, 12);
+            pendingProfiles = shuffled.slice(12);
+
+            astronauts = initialTwelve.map((profile, idx) => createAstronautEntity(profile, idx, false));
+
+            updateHUD();
+            renderRosterUI();
+            renderCapsuleUI();
+        }
+
+        function captureAstronaut(astro) {
+            if (astro.captured) return;
+            astro.captured = true;
+            astro.grabbedBy = null;
+            everCaughtIds.add(astro.profile.id);
+
+            if (!permanentStats.everDiscoveredIds.includes(astro.profile.id)) {
+                permanentStats.everDiscoveredIds.push(astro.profile.id);
+                savePermanentStats();
+            }
+
+            sound.playCapture();
+
+            spawnParticles(astro.x, astro.y, astro.profile.collarColor, 20, 180);
+            spawnParticles(astro.x, astro.y, '#ffffff', 12, 130);
+            spawnFloatingText(astro.x, astro.y - 25, `捕獲 ${astro.profile.name}！`, astro.profile.collarColor);
+
+            updateHUD();
+            renderRosterUI();
+            renderCapsuleUI();
+
+            // 當已捕捉太空人達到 36 位，且場上太空人再次全部被捉完（全數進入收藏艙）才結束遊戲
+            const allCapturedInCapsule = astronauts.length >= ASTRONAUT_PROFILES.length && astronauts.every(a => a.captured);
+            if (everCaughtIds.size >= ASTRONAUT_PROFILES.length && allCapturedInCapsule) {
+                setTimeout(() => {
+                    if (gameState === 'PLAYING' && astronauts.every(a => a.captured)) {
+                        triggerVictory();
+                    }
+                }, 950);
+            }
+        }
+
+        // 從收藏艙釋放太空人回到太空
+        function releaseAstronautFromCapsule(profileId) {
+            const astro = astronauts.find(a => a.profile.id === profileId && a.captured);
+            if (!astro) return;
+
+            sound.playRelease();
+            const freshEntity = createAstronautEntity(astro.profile, astronauts.length, true);
+            astro.x = freshEntity.x;
+            astro.y = freshEntity.y;
+            astro.vx = freshEntity.vx;
+            astro.vy = freshEntity.vy;
+            astro.currentAngle = freshEntity.currentAngle;
+            astro.nearTentacleTimer = 0;
+            astro.grabbedBy = null;
+            astro.captured = false;
+
+            spawnParticles(astro.x, astro.y, astro.profile.collarColor, 14, 120);
+
+            updateHUD();
+            renderRosterUI();
+            renderCapsuleUI();
+        }
+
+        function updateHUD() {
+            // 已捕捉數量以 everCaughtIds.size 為準（釋放後不會降低，再次捕捉也不會增加）
+            document.getElementById('caughtDisplay').textContent = everCaughtIds.size;
+            document.getElementById('totalTargetDisplay').textContent = `/ ${ASTRONAUT_PROFILES.length}`;
+
+            // 更新收藏艙目前艙內人數徽章
+            const inCapsuleCount = astronauts.filter(a => a.captured).length;
+            const capsuleBadge = document.getElementById('capsuleCountBadge');
+            if (capsuleBadge) {
+                capsuleBadge.textContent = inCapsuleCount;
+            }
+
+            const bar = document.getElementById('capturedBar');
+            bar.innerHTML = ASTRONAUT_PROFILES.map(p => {
+                const isCaught = everCaughtIds.has(p.id);
+                const stateClass = isCaught ? 'caught' : 'uncaught';
+                const shadowStyle = isCaught ? `box-shadow: 0 0 6px ${p.collarColor};` : '';
+                return `<div class="captured-dot ${stateClass}" style="background-color: ${p.collarColor}; ${shadowStyle}" title="${p.id}. ${p.name}"></div>`;
+            }).join('');
+        }
+
+        function renderRosterUI() {
+            const grid = document.getElementById('rosterGrid');
+            if (!grid) return;
+
+            rosterCardCanvases = [];
+
+            const statusMap = new Map();
+            astronauts.forEach(a => {
+                statusMap.set(a.profile.id, a.captured ? 'caught' : 'active');
+            });
+
+            grid.innerHTML = ASTRONAUT_PROFILES.map(p => {
+                const st = statusMap.get(p.id) || 'pending';
+                const hasEverCaught = everCaughtIds.has(p.id);
+                let statusBadge = '';
+                let cardBorderClass = '';
+                if (gameState === 'START') {
+                    statusBadge = '';
+                } else if (st === 'caught') {
+                    statusBadge = `<span class="badge-caught">已捕捉</span>`;
+                    cardBorderClass = 'caught-border';
+                } else if (st === 'active') {
+                    statusBadge = hasEverCaught
+                        ? `<span class="badge-released">已釋放</span>`
+                        : `<span class="badge-active">飄浮中</span>`;
+                } else {
+                    statusBadge = `<span class="badge-pending">待登場</span>`;
+                }
+
+                // 男女符號右邊不顯示 B 和 G
+                const genderBadge = p.gender === 'G'
+                    ? `<span class="gender-g">♀</span>`
+                    : `<span class="gender-b">♂</span>`;
+
+                return `
+                    <div class="astro-card ${cardBorderClass}">
+                        <div class="astro-card-top">
+                            <span class="astro-card-id">#${String(p.id).padStart(2, '0')}</span>
+                            ${genderBadge}
+                        </div>
+                        <div class="astro-card-canvas-box">
+                            <canvas id="rosterCanvas_${p.id}" class="astro-card-canvas"></canvas>
+                        </div>
+                        <div class="astro-card-name-row ${statusBadge ? 'with-mb' : ''}">
+                            <span class="collar-dot" style="background-color: ${p.collarColor}"></span>
+                            <span class="astro-card-name">${p.name}</span>
+                        </div>
+                        ${statusBadge}
+                    </div>
+                `;
+            }).join('');
+
+            const cardDpr = Math.min(window.devicePixelRatio || 1, 2);
+            ASTRONAUT_PROFILES.forEach((p, idx) => {
+                const cvs = document.getElementById(`rosterCanvas_${p.id}`);
+                if (cvs) {
+                    cvs.width = 96 * cardDpr;
+                    cvs.height = 96 * cardDpr;
+                    const c = cvs.getContext('2d');
+                    c.setTransform(cardDpr, 0, 0, cardDpr, 0, 0);
+                    const item = { ctx: c, profile: p, phase: idx * 0.55 };
+                    rosterCardCanvases.push(item);
+                    drawWhiteAstronaut(c, {
+                        profile: p,
+                        x: 48,
+                        y: 50,
+                        scale: 0.62,
+                        currentAngle: 0,
+                        animTime: 0,
+                        phaseOffset: item.phase,
+                        grabbedBy: null
+                    });
+                }
+            });
+        }
+
+        // 渲染外星收藏艙 (格子高度與太空人圖鑑一致，裡面小太空人飄來飄去且表情為被捉時的 ＞_＜，可點擊釋放)
+        function renderCapsuleUI() {
+            const grid = document.getElementById('capsuleGrid');
+            const emptyHint = document.getElementById('capsuleEmptyHint');
+            if (!grid || !emptyHint) return;
+
+            capsuleCardCanvases = [];
+            const capturedProfiles = astronauts
+                .filter(a => a.captured)
+                .map(a => a.profile)
+                .sort((a, b) => a.id - b.id);
+
+            if (capturedProfiles.length === 0) {
+                emptyHint.classList.remove('hidden');
+                grid.innerHTML = '';
+                return;
+            }
+
+            emptyHint.classList.add('hidden');
+            grid.innerHTML = capturedProfiles.map(p => {
+                const genderBadge = p.gender === 'G'
+                    ? `<span class="gender-g">♀</span>`
+                    : `<span class="gender-b">♂</span>`;
+
+                return `
+                    <div class="astro-card capsule-item-border">
+                        <div class="astro-card-top">
+                            <span class="astro-card-id">#${String(p.id).padStart(2, '0')}</span>
+                            ${genderBadge}
+                        </div>
+                        <div class="astro-card-canvas-box">
+                            <canvas id="capsuleCanvas_${p.id}" class="astro-card-canvas"></canvas>
+                        </div>
+                        <div class="astro-card-name-row with-mb">
+                            <span class="collar-dot" style="background-color: ${p.collarColor}"></span>
+                            <span class="astro-card-name">${p.name}</span>
+                        </div>
+                        <button type="button" data-release-id="${p.id}" class="release-astro-btn btn-bounce">
+                            釋放回太空
+                        </button>
+                    </div>
+                `;
+            }).join('');
+
+            // 綁定釋放按鈕事件
+            grid.querySelectorAll('.release-astro-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const targetId = parseInt(btn.getAttribute('data-release-id'), 10);
+                    releaseAstronautFromCapsule(targetId);
+                });
+            });
+
+            const cardDpr = Math.min(window.devicePixelRatio || 1, 2);
+            capturedProfiles.forEach((p, idx) => {
+                const cvs = document.getElementById(`capsuleCanvas_${p.id}`);
+                if (cvs) {
+                    cvs.width = 96 * cardDpr;
+                    cvs.height = 96 * cardDpr;
+                    const c = cvs.getContext('2d');
+                    c.setTransform(cardDpr, 0, 0, cardDpr, 0, 0);
+                    const item = {
+                        ctx: c,
+                        profile: p,
+                        phase: idx * 0.85,
+                        driftSeedX: Math.random() * Math.PI * 2,
+                        driftSeedY: Math.random() * Math.PI * 2
+                    };
+                    capsuleCardCanvases.push(item);
+                    drawWhiteAstronaut(c, {
+                        profile: p,
+                        x: 48,
+                        y: 50,
+                        scale: 0.62,
+                        currentAngle: 0,
+                        animTime: 0,
+                        phaseOffset: item.phase,
+                        grabbedBy: null,
+                        isCapturedPanic: true
+                    });
+                }
+            });
+        }
+
+        function triggerVictory() {
+            gameState = 'VICTORY';
+            permanentStats.totalClears += 1;
+            savePermanentStats();
+            sound.playVictory();
+
+            document.getElementById('hudLayer').classList.add('hidden');
+            document.getElementById('capturedBar').classList.add('hidden');
+            document.getElementById('rosterModal').classList.add('hidden');
+            document.getElementById('capsuleModal').classList.add('hidden');
+            document.getElementById('victoryScreen').classList.remove('hidden');
+        }
+
+        // ==========================================
+        // 6. 觸控、滑鼠與鍵盤操控
+        // ==========================================
+        let isPointerDown = false;
+
+        canvas.addEventListener('pointerdown', (e) => {
+            if (gameState !== 'PLAYING' || !alien) return;
+            e.preventDefault();
+            isPointerDown = true;
+
+            const rect = canvas.getBoundingClientRect();
+            const px = e.clientX - rect.left;
+            const py = e.clientY - rect.top;
+            alien.setTentacleTarget(px, py, true);
+        });
+
+        canvas.addEventListener('pointermove', (e) => {
+            if (gameState !== 'PLAYING' || !alien) return;
+            if (e.pointerType === 'mouse' || isPointerDown) {
+                const rect = canvas.getBoundingClientRect();
+                const px = e.clientX - rect.left;
+                const py = e.clientY - rect.top;
+                alien.setTentacleTarget(px, py, true);
+            }
+        });
+
+        canvas.addEventListener('pointerup', () => {
+            isPointerDown = false;
+        });
+
+        canvas.addEventListener('pointercancel', () => {
+            isPointerDown = false;
+        });
+
+        const keys = {};
+        window.addEventListener('keydown', (e) => {
+            keys[e.code] = true;
+        });
+        window.addEventListener('keyup', (e) => { keys[e.code] = false; });
+
+        function applyKeyboard(dt) {
+            if (!alien) return;
+            const spd = 420;
+            let moved = false;
+            let nextX = alien.cursorX;
+            let nextY = alien.cursorY;
+
+            if (keys['KeyA'] || keys['ArrowLeft'])  { nextX -= spd * dt; moved = true; }
+            if (keys['KeyD'] || keys['ArrowRight']) { nextX += spd * dt; moved = true; }
+            if (keys['KeyW'] || keys['ArrowUp'])    { nextY -= spd * dt; moved = true; }
+            if (keys['KeyS'] || keys['ArrowDown'])  { nextY += spd * dt; moved = true; }
+
+            if (moved) {
+                alien.setTentacleTarget(nextX, nextY, true);
+            }
+        }
+
+        // ==========================================
+        // 7. 主更新與渲染迴圈
+        // ==========================================
+        function update(dt) {
+            stars.forEach(s => {
+                s.twinkle += dt * 2.5;
+            });
+
+            if (gameState !== 'PLAYING') return;
+
+            elapsedTime += dt;
+
+            // 過 15 秒後，慢慢隨機有新的太空人飄進來，不顯示「某某飄進來了」
+            if (elapsedTime >= 15 && pendingProfiles.length > 0) {
+                const activeCount = astronauts.filter(a => !a.captured).length;
+                if (activeCount < 16) {
+                    spawnTimer += dt;
+                    if (spawnTimer >= 2.2) {
+                        spawnTimer = 0;
+                        const nextProfile = pendingProfiles.shift();
+                        const newAstro = createAstronautEntity(nextProfile, astronauts.length, true);
+                        astronauts.push(newAstro);
+                        renderRosterUI();
+                    }
+                }
+            }
+
+            applyKeyboard(dt);
+            if (alien) alien.update(dt, astronauts);
+
+            for (const astro of astronauts) {
+                if (astro.captured) continue;
+                astro.animTime += dt;
+
+                if (!astro.grabbedBy) {
+                    if (alien) {
+                        const dxTip = astro.x - alien.cursorX;
+                        const dyTip = astro.y - alien.cursorY;
+                        const distTip = Math.hypot(dxTip, dyTip);
+                        if (distTip < 110 && distTip > 1) {
+                            astro.vx += (dxTip / distTip) * 130 * dt;
+                            astro.vy += (dyTip / distTip) * 130 * dt;
+                        }
+
+                        const dxCore = astro.x - alien.x;
+                        const dyCore = astro.y - alien.y;
+                        const distCore = Math.hypot(dxCore, dyCore);
+
+                        if (distCore < 135) {
+                            astro.nearTentacleTimer = (astro.nearTentacleTimer || 0) + dt;
+                        } else {
+                            astro.nearTentacleTimer = Math.max(0, (astro.nearTentacleTimer || 0) - dt * 1.5);
+                        }
+
+                        if (distCore < 115 && distCore > 1) {
+                            astro.vx += (dxCore / distCore) * 95 * dt;
+                            astro.vy += (dyCore / distCore) * 95 * dt;
+                        }
+                    }
+
+                    const maxSpd = 105;
+                    const curSpd = Math.hypot(astro.vx, astro.vy);
+                    if (curSpd > maxSpd) {
+                        astro.vx = (astro.vx / curSpd) * maxSpd;
+                        astro.vy = (astro.vy / curSpd) * maxSpd;
+                    }
+
+                    astro.x += astro.vx * dt;
+                    astro.y += astro.vy * dt;
+                    astro.currentAngle += astro.spinSpeed * dt;
+
+                    const padX = 36;
+                    const padTop = 78;
+                    const padBot = 58;
+                    if (astro.x < padX) { astro.x = padX; astro.vx = Math.abs(astro.vx); }
+                    if (astro.x > width - padX) { astro.x = width - padX; astro.vx = -Math.abs(astro.vx); }
+                    if (astro.y < padTop) { astro.y = padTop; astro.vy = Math.abs(astro.vy); }
+                    if (astro.y > height - padBot) { astro.y = height - padBot; astro.vy = -Math.abs(astro.vy); }
+                }
+            }
+
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const p = particles[i];
+                p.x += p.vx * dt;
+                p.y += p.vy * dt;
+                p.life -= p.decay * dt;
+                if (p.life <= 0) particles.splice(i, 1);
+            }
+
+            for (let i = floatingTexts.length - 1; i >= 0; i--) {
+                const ft = floatingTexts[i];
+                ft.y -= 36 * dt;
+                ft.life -= dt;
+                if (ft.life <= 0) floatingTexts.splice(i, 1);
+            }
+        }
+
+        function draw() {
+            const bgGrad = ctx.createLinearGradient(0, 0, 0, height);
+            bgGrad.addColorStop(0, '#070913');
+            bgGrad.addColorStop(0.5, '#0e132b');
+            bgGrad.addColorStop(1, '#161b3a');
+            ctx.fillStyle = bgGrad;
+            ctx.fillRect(0, 0, width, height);
+
+            stars.forEach(s => {
+                const a = s.alpha * (0.6 + 0.4 * Math.sin(s.twinkle));
+                ctx.fillStyle = `rgba(255, 255, 255, ${a})`;
+                ctx.beginPath();
+                ctx.arc(s.x, s.y, s.size, 0, Math.PI * 2);
+                ctx.fill();
+            });
+
+            if (gameState === 'PLAYING' || gameState === 'VICTORY') {
+                for (const astro of astronauts) {
+                    if (!astro.captured) {
+                        drawWhiteAstronaut(ctx, astro);
+                    }
+                }
+
+                if (alien) alien.draw(ctx);
+
+                for (const p of particles) {
+                    ctx.save();
+                    ctx.globalAlpha = Math.max(0, p.life);
+                    ctx.fillStyle = p.color;
+                    ctx.beginPath();
+                    ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.restore();
+                }
+
+                for (const ft of floatingTexts) {
+                    ctx.save();
+                    ctx.globalAlpha = Math.min(1, ft.life);
+                    ctx.font = 'bold 16px system-ui, "PingFang TC", sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.fillStyle = ft.color;
+                    ctx.shadowColor = 'rgba(0,0,0,0.85)';
+                    ctx.shadowBlur = 6;
+                    ctx.fillText(ft.text, ft.x, ft.y);
+                    ctx.restore();
+                }
+            }
+        }
+
+        // 主畫面預覽動畫 + 上方👾觸手抓取彩蛋 (無需顯示字樣)
+        let previewTime = 0;
+
+        function resetPreviewShowcase() {
+            previewGrabStep = 0;
+            previewGrabbedIds.clear();
+            previewTentacleAnim = null;
+        }
+
+        function triggerPreviewTentacleSummon() {
+            if (previewTentacleAnim) return; // 觸手正在抓取時先等本次完成
+
+            // 若 4 位都已抓走，再次點擊先讓 4 位重新回到預覽畫面
+            if (previewGrabStep >= PREVIEW_GRAB_ORDER.length) {
+                resetPreviewShowcase();
+                return;
+            }
+
+            const targetId = PREVIEW_GRAB_ORDER[previewGrabStep];
+            previewGrabStep += 1;
+
+            sound.init().then(() => sound.playGrab());
+            previewTentacleAnim = {
+                targetId,
+                progress: 0 // 0 ~ 0.45 伸出纏住，0.45 ~ 1.0 拉走消失
+            };
+        }
+
+        function drawStartPreview(dt) {
+            if (gameState !== 'START') return;
+            const rect = previewCanvas.getBoundingClientRect();
+            if (rect.width === 0 || rect.height === 0) return;
+
+            const pw = rect.width;
+            const ph = rect.height;
+            previewCtx.clearRect(0, 0, pw, ph);
+
+            previewTime += dt;
+
+            if (previewTentacleAnim) {
+                previewTentacleAnim.progress += dt * 1.15;
+                if (previewTentacleAnim.progress >= 1) {
+                    previewGrabbedIds.add(previewTentacleAnim.targetId);
+                    sound.playCapture();
+                    previewTentacleAnim = null;
+                }
+            }
+
+            const startX = pw * 0.2;
+            const stepX = (pw * 0.6) / (PREVIEW_SAMPLE_IDS.length - 1);
+            const originX = pw * 0.5;
+            const originY = -12;
+
+            PREVIEW_SAMPLE_IDS.forEach((profileId, i) => {
+                if (previewGrabbedIds.has(profileId)) return;
+
+                const profile = ASTRONAUT_PROFILES.find(p => p.id === profileId);
+                if (!profile) return;
+
+                let ax = startX + stepX * i;
+                let ay = ph * 0.54 + Math.sin(previewTime * 2.6 + i * 1.4) * 6;
+                let angle = Math.sin(previewTime * 2 + i) * 0.08;
+                let scale = 0.62;
+                let isGrabbed = false;
+
+                if (previewTentacleAnim && previewTentacleAnim.targetId === profileId) {
+                    const p = previewTentacleAnim.progress;
+                    if (p < 0.45) {
+                        // 觸手伸向目標
+                        const reachRatio = p / 0.45;
+                        const tipX = originX + (ax - originX) * reachRatio;
+                        const tipY = originY + (ay - originY) * reachRatio;
+                        drawPreviewTentacle(previewCtx, originX, originY, tipX, tipY, previewTime);
+                    } else {
+                        // 纏住並拉走太空人 (無需顯示字樣)
+                        isGrabbed = true;
+                        const pullRatio = (p - 0.45) / 0.55;
+                        const easePull = pullRatio * pullRatio;
+                        ax = ax + (originX - ax) * easePull;
+                        ay = ay + (originY - 35 - ay) * easePull;
+                        angle += pullRatio * 5.5;
+                        scale = 0.62 * (1 - pullRatio * 0.35);
+                        drawPreviewTentacle(previewCtx, originX, originY, ax, ay, previewTime);
+                    }
+                }
+
+                drawWhiteAstronaut(previewCtx, {
+                    profile,
+                    x: ax,
+                    y: ay,
+                    scale,
+                    currentAngle: angle,
+                    animTime: previewTime,
+                    phaseOffset: i * 1.2,
+                    grabbedBy: isGrabbed ? true : null
+                });
+            });
+        }
+
+        function drawPreviewTentacle(c, x1, y1, x2, y2, t) {
+            c.save();
+            const segs = 12;
+            const perpAngle = Math.atan2(y2 - y1, x2 - x1) + Math.PI / 2;
+            const pts = [];
+            for (let i = 0; i < segs; i++) {
+                const r = i / (segs - 1);
+                const wave = Math.sin(r * Math.PI * 2.2 - t * 10) * 10 * Math.sin(r * Math.PI);
+                pts.push({
+                    x: x1 + (x2 - x1) * r + Math.cos(perpAngle) * wave,
+                    y: y1 + (y2 - y1) * r + Math.sin(perpAngle) * wave
+                });
+            }
+            for (let i = 0; i < pts.length - 1; i++) {
+                const progress = i / (pts.length - 1);
+                const thickness = 15 * (1 - progress * 0.65);
+                c.strokeStyle = '#a855f7';
+                c.lineWidth = thickness;
+                c.lineCap = 'round';
+                c.beginPath();
+                c.moveTo(pts[i].x, pts[i].y);
+                c.lineTo(pts[i + 1].x, pts[i + 1].y);
+                c.stroke();
+
+                if (i % 2 === 1) {
+                    c.fillStyle = '#e879f9';
+                    c.beginPath();
+                    c.arc(pts[i].x, pts[i].y, thickness * 0.28, 0, Math.PI * 2);
+                    c.fill();
+                }
+            }
+            c.restore();
+        }
+
+        function gameLoop(timestamp) {
+            if (!lastTime) lastTime = timestamp;
+            const dt = Math.min(0.05, (timestamp - lastTime) / 1000);
+            lastTime = timestamp;
+
+            update(dt);
+            draw();
+            drawStartPreview(dt);
+
+            const t = timestamp / 1000;
+
+            // 更新太空人圖鑑小畫布
+            if (!document.getElementById('rosterModal').classList.contains('hidden')) {
+                for (const item of rosterCardCanvases) {
+                    item.ctx.clearRect(0, 0, 96, 96);
+                    drawWhiteAstronaut(item.ctx, {
+                        profile: item.profile,
+                        x: 48,
+                        y: 50,
+                        scale: 0.62,
+                        currentAngle: Math.sin(t * 2 + item.phase) * 0.05,
+                        animTime: t,
+                        phaseOffset: item.phase,
+                        grabbedBy: null
+                    });
+                }
+            }
+
+            // 更新外星收藏艙小畫布 (在艙內飄來飄去，維持被捉時 ＞_＜ 的表情)
+            if (!document.getElementById('capsuleModal').classList.contains('hidden')) {
+                for (const item of capsuleCardCanvases) {
+                    item.ctx.clearRect(0, 0, 96, 96);
+                    const floatX = 48 + Math.sin(t * 1.9 + item.driftSeedX) * 11;
+                    const floatY = 50 + Math.cos(t * 2.3 + item.driftSeedY) * 7;
+                    const tiltAngle = Math.sin(t * 2.8 + item.phase) * 0.22;
+                    drawWhiteAstronaut(item.ctx, {
+                        profile: item.profile,
+                        x: floatX,
+                        y: floatY,
+                        scale: 0.56,
+                        currentAngle: tiltAngle,
+                        animTime: t,
+                        phaseOffset: item.phase,
+                        grabbedBy: null,
+                        isCapturedPanic: true
+                    });
+                }
+            }
+
+            requestAnimationFrame(gameLoop);
+        }
+
+        // ==========================================
+        // 8. UI 按鈕事件綁定與初始化
+        // ==========================================
+        async function startNewGame() {
+            await sound.init();
+            sound.playDash();
+            document.getElementById('startScreen').classList.add('hidden');
+            document.getElementById('victoryScreen').classList.add('hidden');
+            document.getElementById('rosterModal').classList.add('hidden');
+            document.getElementById('capsuleModal').classList.add('hidden');
+            document.getElementById('hudLayer').classList.remove('hidden');
+            document.getElementById('capturedBar').classList.remove('hidden');
+            resizeCanvas();
+            resetGame();
+            gameState = 'PLAYING';
+        }
+
+        document.getElementById('startBtn').addEventListener('click', startNewGame);
+        document.getElementById('restartBtn').addEventListener('click', startNewGame);
+
+        document.getElementById('alienSummonBtn').addEventListener('click', () => {
+            triggerPreviewTentacleSummon();
+        });
+
+        document.getElementById('homeBtn').addEventListener('click', () => {
+            document.getElementById('victoryScreen').classList.add('hidden');
+            document.getElementById('hudLayer').classList.add('hidden');
+            document.getElementById('capturedBar').classList.add('hidden');
+            document.getElementById('startScreen').classList.remove('hidden');
+            resetPreviewShowcase();
+            gameState = 'START';
+            resizeCanvas();
+        });
+
+        function openRosterModal() {
+            renderRosterUI();
+            document.getElementById('rosterModal').classList.remove('hidden');
+        }
+
+        function openCapsuleModal() {
+            renderCapsuleUI();
+            document.getElementById('capsuleModal').classList.remove('hidden');
+        }
+
+        document.getElementById('startRosterBtn').addEventListener('click', openRosterModal);
+        document.getElementById('rosterToggleBtn').addEventListener('click', openRosterModal);
+        document.getElementById('closeRosterBtn').addEventListener('click', () => {
+            document.getElementById('rosterModal').classList.add('hidden');
+        });
+
+        document.getElementById('capsuleToggleBtn').addEventListener('click', openCapsuleModal);
+        document.getElementById('closeCapsuleBtn').addEventListener('click', () => {
+            document.getElementById('capsuleModal').classList.add('hidden');
+        });
+
+        document.getElementById('rosterModal').addEventListener('click', (e) => {
+            if (e.target.id === 'rosterModal') {
+                document.getElementById('rosterModal').classList.add('hidden');
+            }
+        });
+
+        document.getElementById('capsuleModal').addEventListener('click', (e) => {
+            if (e.target.id === 'capsuleModal') {
+                document.getElementById('capsuleModal').classList.add('hidden');
+            }
+        });
+
+        document.getElementById('soundToggleBtn').addEventListener('click', () => {
+            sound.enabled = !sound.enabled;
+            document.getElementById('soundToggleBtn').textContent = sound.enabled ? '🔊' : '🔇';
+        });
+
+        window.onload = function () {
+            resizeCanvas();
+            initStars();
+            requestAnimationFrame(gameLoop);
+        };
+    </script>
+</body>
+</html>
+```
