@@ -817,11 +817,11 @@
             <div class="controls-box">
                 <div class="control-item">
                     <span class="bullet-purple">•</span>
-                    <span><b>手機操作：</b>觸控按住畫面拖曳或點擊目標，即可伸出觸手捕捉小太空人</span>
+                    <span><b>手機操作：</b>用手指拖曳或點擊，即可伸出觸手捕捉小太空人</span>
                 </div>
                 <div class="control-item">
                     <span class="bullet-indigo">•</span>
-                    <span><b>電腦操作：</b>滑鼠點擊、拖曳畫面，或使用 WASD / 方向鍵操縱觸手出擊</span>
+                    <span><b>電腦操作：</b>用滑鼠點擊，或用WASD/方向鍵操縱</span>
                 </div>
             </div>
 
@@ -2140,7 +2140,7 @@
 
         canvas.addEventListener('pointermove', (e) => {
             if (gameState !== 'PLAYING' || !alien) return;
-            if (e.pointerType === 'mouse' || isPointerDown) {
+            if (e.pointerType !== 'mouse' && isPointerDown) {
                 const rect = canvas.getBoundingClientRect();
                 const px = e.clientX - rect.left;
                 const py = e.clientY - rect.top;
