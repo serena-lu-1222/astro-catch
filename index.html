@@ -534,7 +534,6 @@
             color: #ffffff;
             font-weight: 900;
             font-size: 1.125rem;
-            box-shadow: 0 10px 20px rgba(168, 85, 247, 0.3);
             cursor: pointer;
         }
         .secondary-btn {
@@ -845,6 +844,9 @@
             <div class="victory-actions">
                 <button id="restartBtn" class="primary-btn btn-bounce">
                     再玩一次
+                </button>
+                <button id="victoryCapsuleBtn" class="secondary-btn btn-bounce">
+                    查看收藏艙
                 </button>
                 <button id="homeBtn" class="secondary-btn btn-bounce">
                     返回首頁
@@ -1851,13 +1853,17 @@
                 phaseOffset: idx * 0.7,
                 nearTentacleTimer: 0,
                 grabbedBy: null,
-                captured: false
+                captured: false,
+                capturedOrder: 0
             };
         }
+
+        let captureSequenceCounter = 0;
 
         function resetGame() {
             elapsedTime = 0;
             spawnTimer = 0;
+            captureSequenceCounter = 0;
             particles = [];
             floatingTexts = [];
             everCaughtIds = new Set();
@@ -1878,6 +1884,8 @@
             if (astro.captured) return;
             astro.captured = true;
             astro.grabbedBy = null;
+            captureSequenceCounter += 1;
+            astro.capturedOrder = captureSequenceCounter;
             everCaughtIds.add(astro.profile.id);
 
             if (!permanentStats.everDiscoveredIds.includes(astro.profile.id)) {
@@ -1921,12 +1929,21 @@
             astro.nearTentacleTimer = 0;
             astro.grabbedBy = null;
             astro.captured = false;
+            astro.capturedOrder = 0;
 
             spawnParticles(astro.x, astro.y, astro.profile.collarColor, 14, 120);
 
             updateHUD();
             renderRosterUI();
             renderCapsuleUI();
+
+            // 若原本處於結算畫面，釋放小太空人後即恢復遊戲狀態，關閉收藏艙即可繼續遊玩
+            if (gameState === 'VICTORY') {
+                gameState = 'PLAYING';
+                document.getElementById('victoryScreen').classList.add('hidden');
+                document.getElementById('hudLayer').classList.remove('hidden');
+                document.getElementById('capturedBar').classList.remove('hidden');
+            }
         }
 
         function updateHUD() {
@@ -2026,7 +2043,7 @@
             });
         }
 
-        // 渲染外星收藏艙 (格子高度與太空人圖鑑一致，裡面小太空人飄來飄去且表情為被捉時的 ＞_＜，可點擊釋放)
+        // 渲染外星收藏艙 (格子高度與太空人圖鑑一致，裡面小太空人飄來飄去且表情為被捉時的 ＞_＜，可點擊釋放，依捕獲順序由後至先排序)
         function renderCapsuleUI() {
             const grid = document.getElementById('capsuleGrid');
             const emptyHint = document.getElementById('capsuleEmptyHint');
@@ -2035,8 +2052,8 @@
             capsuleCardCanvases = [];
             const capturedProfiles = astronauts
                 .filter(a => a.captured)
-                .map(a => a.profile)
-                .sort((a, b) => a.id - b.id);
+                .sort((a, b) => b.capturedOrder - a.capturedOrder)
+                .map(a => a.profile);
 
             if (capturedProfiles.length === 0) {
                 emptyHint.classList.remove('hidden');
@@ -2561,6 +2578,7 @@
         });
 
         document.getElementById('capsuleToggleBtn').addEventListener('click', openCapsuleModal);
+        document.getElementById('victoryCapsuleBtn').addEventListener('click', openCapsuleModal);
         document.getElementById('closeCapsuleBtn').addEventListener('click', () => {
             document.getElementById('capsuleModal').classList.add('hidden');
         });
